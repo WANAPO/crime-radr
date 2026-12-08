@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
 import hashlib
 import re
@@ -30,13 +30,22 @@ SOURCE_FEEDS: list[tuple[str, str]] = [
     ("pretoria_news", f'(site:iol.co.za/pretoria-news OR "Pretoria News") {CRIME_TOPICS}'),
     ("iol_news", f'site:iol.co.za {CRIME_TOPICS}'),
     ("sa_newspapers", f'{CRIME_TOPICS} ("South Africa" OR SAPS) (site:news24.com OR site:timeslive.co.za OR site:citizen.co.za OR site:ewn.co.za OR site:sowetanlive.co.za OR site:dispatchlive.co.za OR site:heraldlive.co.za OR site:capetimes.co.za OR site:dailynews.co.za OR site:witness.co.za OR site:mg.co.za)'),
+("abramjee_osint", '(Abramjee OR "Yusuf Abramjee" OR ReactionUnitSA OR "Reaction Unit") ("drug bust" OR "drugs seized" OR cocaine OR heroin OR tik OR mandrax OR hijacking OR "cash-in-transit" OR "OR Tambo")'),
+    ("ports_customs_busts", '("OR Tambo" OR "King Shaka" OR "Durban Harbour" OR "Cape Town Harbour" OR "SARS customs" OR "border management") (drugs OR cocaine OR heroin OR tik OR mandrax OR seized OR bust OR contraband)'),
 ]
 
+SARS_MEDIA_FEEDS: list[str] = [
+    "https://www.sars.gov.za/media/media-releases/",
+    "https://www.sars.gov.za/whats-new/",
+]
 DIRECT_TARGET_PAGES: list[tuple[str, str]] = [
-    ("sabc_news", "https://www.sabcnews.com/sabcnews/"),
+("sabc_news", "https://www.sabcnews.com/sabcnews/"),
     ("north_coast_courier", "https://www.northcoastcourier.co.za/"),
     ("phoenix_tabloid", "https://phoenixtabloid.co.za/"),
     ("arrive_alive", "https://www.arrivealive.co.za/"),
+("ethekwini_news", "https://www.durban.gov.za/news"),
+    ("kzn_safety", "https://www.kzncomsafety.gov.za/media-statements/"),
+    
 ]
 
 SAPS_SEARCH_URL = "https://www.saps.gov.za/newsroom/news_search.php"
@@ -64,6 +73,18 @@ INCIDENT_KEYWORDS = (
     "dagga",
     "narcotics",
     "street value",
+"precursor",
+    "smuggling",
+    "trafficking",
+    "customs",
+    "interception",
+    "seizure",
+    "bust",
+    "metro police",
+    "jmpd",
+    "tmpd",
+    "empd",
+    "traffic",
     "drug lab",
     "drug laboratory",
 )
@@ -127,7 +148,7 @@ def _extract_date_from_text(text: str) -> str:
         except Exception:
             pass
 
-    return datetime.utcnow().strftime("%Y-%m-%d")
+    return datetime.now(timezone.utc).strftime("%Y-%m-%d")
 
 
 def _clean_summary(headline: str, body: str) -> str:
@@ -253,9 +274,12 @@ def crawl_media_outlets(max_per_page: int = 8) -> list[dict[str, Any]]:
             if not href or href.startswith("#") or href.startswith("mailto:") or href.startswith("tel:"):
                 continue
 
-            full_url = urljoin(page_url, href)
-            if full_url in seen_urls:
-                continue
+            try:
+                    full_url = urljoin(page_url, href)
+            except ValueError:
+                    continue
+                    if full_url in seen_urls:
+                        continue
 
             headline = anchor.get_text(" ", strip=True)
             context_text = anchor.parent.get_text(" ", strip=True) if anchor.parent else headline
@@ -387,6 +411,59 @@ def crawl_saps_statements(max_items: int = 30) -> list[dict[str, Any]]:
 
 
 
+def crawl_sars_releases(max_items: int = 20) -> list[dict[str, Any]]:
+    """Scrape SARS media releases and enforcement/customs updates >= MIN_DATE."""
+    posts: list[dict[str, Any]] = []
+    seen_urls: set[str] = set()
+    candidates: list[tuple[str, str]] = []
+
+    for feed_url in SARS_MEDIA_FEEDS:
+        try:
+            resp = requests.get(feed_url, headers=HEADERS, timeout=18, verify=False)
+            resp.raise_for_status()
+        except Exception as exc:
+            print(f"[WARN] SARS feed ({feed_url}) failed: {exc}")
+            continue
+
+        soup = BeautifulSoup(resp.text, "html.parser")
+        for a_tag in soup.find_all("a", href=True):
+            full_url = urljoin(feed_url, a_tag["href"].strip())
+            low_url = full_url.lower()
+            if full_url in seen_urls or "sars.gov.za" not in low_url:
+                continue
+            if not ("/media-release/" in low_url or "/latest-news/" in low_url):
+                continue
+            if low_url.rstrip("/").endswith(("/media-release", "/media-releases")):
+                continue
+
+            seen_urls.add(full_url)
+            title = a_tag.get_text(" ", strip=True)
+            candidates.append((title, full_url))
+
+    for title, full_url in candidates[:max_items]:
+        body, imgs = _fetch_article_body_and_images(full_url)
+        combined_hay = f"{title} {body}".lower()
+        if not any(kw in combined_hay for kw in INCIDENT_KEYWORDS):
+            continue
+
+        reported_at = _extract_date_from_text(f"{title} {body}")
+        if reported_at < MIN_DATE:
+            continue
+
+        short_summary = _clean_summary(title, body)
+        source_id = "sars_" + hashlib.sha256(full_url.encode("utf-8")).hexdigest()[:16]
+        posts.append(
+            {
+                "source_id": source_id,
+                "reported_at": reported_at,
+                "text": f"{title}. {short_summary}".strip(),
+                "source_url": full_url,
+                "image_url": imgs[0] if imgs else None,
+                "gallery": imgs[:3],
+            }
+        )
+
+    return posts
 def crawl_bing_rss(max_per_feed: int = 15):
     feeds = [
         "https://www.bing.com/news/search?q=South+Africa+drug+bust+OR+drugs+seized+OR+drug+lab&cc=ZA&format=rss",
@@ -433,4 +510,6 @@ if __name__ == "__main__":
     saps_hits = crawl_saps_statements(max_items=10)
     print(f"[OK] SAPS Media Statements returned {len(saps_hits)} candidate posts.")
     bing_hits = crawl_bing_rss()
+    sars_hits = crawl_sars_releases(max_items=15)
+    print(f"[OK] SARS Media Releases returned {len(sars_hits)} candidate posts.")
     print(f"[OK] Search RSS (Bing/Google extra) returned {len(bing_hits)} candidate posts.")
