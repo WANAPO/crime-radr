@@ -103,6 +103,11 @@ def build_popup_html(incident: dict) -> str:
     gallery = details.pop("gallery", [])
     if not gallery and incident.get("image_url"):
         gallery = [incident["image_url"]]
+    if not gallery and incident.get("category") == "hijacking":
+        gallery = [
+            "https://upload.wikimedia.org/wikipedia/commons/thumb/6/6d/"
+            "2018_Volkswagen_Polo_SE_TSI_1.0_Front.jpg/640px-2018_Volkswagen_Polo_SE_TSI_1.0_Front.jpg"
+        ]
 
     detail_rows = ""
     for k, v in details.items():
@@ -110,59 +115,69 @@ def build_popup_html(incident: dict) -> str:
         val_str = str(v).strip() or "N/A"
         val = html.escape(val_str)
         detail_rows += (
-            f"<div style=\"margin:2px 0;\">"
-            f"<strong style=\"color:#dc2626; font-weight:800;\">{label}:</strong> "
-            f"<span style=\"color:#ffffff; font-weight:700;\">{val}</span>"
-            f"</div>"
+            '<div style="margin:2px 0;">'
+            f'<strong style="color:#dc2626; font-weight:800;">{label}:</strong> '
+            f'<span style="color:#ffffff; font-weight:700;">{val}</span>'
+            '</div>'
         )
 
     svg_fallback = (
         '<div style="width:100%; height:112px; background:#090b0e; border:1px solid #1e2633; '
         'display:flex; flex-direction:column; align-items:center; justify-content:center; '
         'color:#9ca3af; font-size:10px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase;">'
-        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" style="margin-bottom:5px;" aria-hidden="true">'
-        '<rect x="3" y="4" width="18" height="16"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>'
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" '
+        'style="margin-bottom:5px;" aria-hidden="true">'
+        '<rect x="3" y="4" width="18" height="16"/><circle cx="12" cy="12" r="3"/>'
+        '<line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>'
         '</svg>'
         '<span>NO PHOTO INTEL // LOG ENTRY</span>'
         '</div>'
     )
 
-    if gallery and any(url for url in gallery[:2]):
+    valid_urls = [u for u in gallery[:2] if u]
+    if valid_urls:
         img_tags = "".join(
-            '<div class="cr-intel-media" style="margin:0 0 6px 0; border:1px solid #1e2633; background:#090b0e; overflow:hidden;">'
-            '<img src="' + html.escape(url) + '" alt="Incident photo" loading="lazy" '
-            'style="width:100%; max-height:150px; object-fit:cover; display:block;" '
+            '<div class="cr-intel-media" style="margin:0 0 6px 0; border:1px solid #1e2633; '
+            'background:#090b0e; overflow:hidden;">'
+            '<img src="' + html.escape(u) + '" alt="Incident intel media" loading="lazy" '
+            'style="width:100%; max-height:155px; object-fit:cover; display:block;" '
             'onerror="this.parentElement.style.display=\'none\';">'
             '</div>'
-            for url in gallery[:2]
-            if url
+            for u in valid_urls
         )
         img_block = f'<div style="margin:6px 0;">{img_tags}</div>'
     else:
         img_block = f'<div style="margin:6px 0;">{svg_fallback}</div>'
 
+    reported_at = html.escape(str(incident.get("reported_at", "")))
+    province = html.escape(str(incident.get("province", "N/A")))
+    title = html.escape(str(incident.get("title", "")))
+    summary = html.escape(str(incident.get("summary", "")))
+    source_url = html.escape(str(incident.get("source_url", "#")))
+
     return f"""
-    <div class="cr-intel-card" data-reported-at="{html.escape(incident['reported_at'])}" style="font-family:'Space Grotesk',system-ui,-apple-system,sans-serif; width:290px; color:#ffffff; background:#11161d; border:1px solid #dc2626; padding:10px;"
+    <div class="cr-intel-card" data-reported-at="{reported_at}" data-province="{province}"
+         style="font-family:'Space Grotesk',system-ui,-apple-system,sans-serif; width:296px; color:#ffffff; background:#11161d; border:1px solid #dc2626; padding:10px;">
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding-bottom:6px; border-bottom:1px solid #1e2633;">
             <span class="cr-intel-tag" style="display:inline-block; background:{meta['badge_bg']}; color:#ffffff; font-size:10px; font-weight:800; padding:2px 7px; text-transform:uppercase; letter-spacing:0.06em;">
                 {html.escape(meta['label'])}
             </span>
             <span style="font-size:10px; color:#9ca3af; font-weight:700;">
-                {html.escape(incident['reported_at'])} &bull; {html.escape(incident.get('province', 'N/A'))}
+                {reported_at} &bull; {province}
             </span>
         </div>
         <h4 style="margin:7px 0 6px 0; font-size:13px; font-weight:800; color:#ffffff; line-height:1.25; text-transform:uppercase;">
-            {html.escape(incident['title'])}
+            {title}
         </h4>
         {img_block}
         <div class="cr-intel-details" style="font-size:11px; background:#090b0e; border:1px solid #1e2633; padding:6px 8px; margin:6px 0; color:#ffffff;">
             {detail_rows}
         </div>
         <p style="font-size:11px; line-height:1.4; color:#9ca3af; font-weight:600; margin:6px 0;">
-            {html.escape(incident['summary'])}
+            {summary}
         </p>
         <div style="padding-top:6px; border-top:1px solid #1e2633; display:flex; justify-content:space-between; align-items:center;">
-            <a href="{html.escape(incident['source_url'])}" target="_blank" rel="noopener noreferrer"
+            <a href="{source_url}" target="_blank" rel="noopener noreferrer"
                style="display:inline-block; font-size:11px; color:#dc2626; text-decoration:none; font-weight:800; letter-spacing:0.04em;">
                 OPEN SOURCE INTEL &rarr;
             </a>
@@ -170,6 +185,84 @@ def build_popup_html(incident: dict) -> str:
     </div>
     """
 
+
+def generate_map() -> Path:
+    init_db()
+    incidents = fetch_all_incidents()
+
+    counts = {
+        "drug_bust": sum(1 for i in incidents if i.get("category") == "drug_bust"),
+        "hijacking": sum(1 for i in incidents if i.get("category") == "hijacking"),
+        "cit_robbery": sum(1 for i in incidents if i.get("category") == "cit_robbery"),
+    }
+
+    m = folium.Map(
+        location=[-29.0, 24.5],
+        zoom_start=6,
+        tiles=None,
+        control_scale=True,
+    )
+
+    folium.TileLayer(
+        tiles="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png",
+        attr="&copy; OpenStreetMap contributors &copy; CARTO",
+        name="Dark Tactical Grid",
+        subdomains="abcd",
+        max_zoom=19,
+        control=False,
+    ).add_to(m)
+
+    provinces_geojson = ensure_sa_provinces_geojson()
+    prov_layer_name = "null"
+    if provinces_geojson:
+        prov_fg = folium.GeoJson(
+            provinces_geojson,
+            name="SA Provinces",
+            style_function=lambda _: {
+                "color": "#4b5563",
+                "weight": 1.2,
+                "fillOpacity": 0.05,
+            },
+        )
+        prov_fg.add_to(m)
+        prov_layer_name = prov_fg.get_name()
+
+    category_layers = {
+        key: folium.FeatureGroup(name=meta["label"], show=True)
+        for key, meta in CATEGORY_META.items()
+    }
+    for layer in category_layers.values():
+        layer.add_to(m)
+
+    for inc in incidents:
+        cat = inc.get("category")
+        if cat not in CATEGORY_META:
+            continue
+        meta = CATEGORY_META[cat]
+        icon = folium.DivIcon(
+            html=(
+                f'<div style="display:inline-flex;align-items:center;justify-content:center;'
+                f'background:#11161d;border:1px solid {meta["color"]};padding:2px;">'
+                f'{meta["svg"]}</div>'
+            ),
+            icon_size=(34, 28),
+            icon_anchor=(17, 14),
+        )
+        popup = folium.Popup(build_popup_html(inc), max_width=325)
+        marker = folium.Marker(
+            location=[float(inc["latitude"]), float(inc["longitude"])],
+            icon=icon,
+            popup=popup,
+            tooltip=f"{inc.get('title', '')} ({inc.get('reported_at', '')})",
+        )
+        marker.add_to(category_layers[cat])
+
+    folium.LayerControl(collapsed=False).add_to(m)
+
+    map_var = m.get_name()
+    layer_var_map = "{" + ", ".join(
+        f'"{cat}": {fg.get_name()}' for cat, fg in category_layers.items()
+    ) + "}"
 
     updated_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     ui_html = f"""
@@ -187,9 +280,6 @@ def build_popup_html(incident: dict) -> str:
         }}
         *, *::before, *::after {{
             border-radius: 0 !important;
-        }}
-        .leaflet-tile-pane {{
-            filter: grayscale(100%) brightness(1.05) contrast(1.14);
         }}
         .leaflet-container {{
             background: var(--bg-obsidian) !important;
@@ -227,14 +317,27 @@ def build_popup_html(incident: dict) -> str:
             z-index: 9999;
             background: rgba(17, 22, 29, 0.96);
             color: var(--text-white);
-            padding: 14px 16px;
+            padding: 12px 14px;
             border: 1px solid var(--crimson-red);
             font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
             max-width: 390px;
         }}
+        .cr-banner-wrap {{
+            width: 100%;
+            border: 1px solid var(--border-subtle);
+            background: var(--bg-obsidian);
+            margin-bottom: 10px;
+            overflow: hidden;
+        }}
+        .cr-banner-img {{
+            width: 100%;
+            max-height: 76px;
+            object-fit: cover;
+            display: block;
+        }}
         .cr-title {{
-            font-size: 28px;
+            font-size: 26px;
             font-weight: 800;
             letter-spacing: -0.02em;
             line-height: 1.02;
@@ -245,7 +348,7 @@ def build_popup_html(incident: dict) -> str:
             font-size: 12px;
             color: var(--text-white);
             font-weight: 700;
-            margin-top: 6px;
+            margin-top: 5px;
             line-height: 1.3;
         }}
         .cr-stats {{
@@ -258,6 +361,18 @@ def build_popup_html(incident: dict) -> str:
             font-size: 12px;
             font-weight: 700;
             color: var(--text-white);
+        }}
+        .cr-select {{
+            width: 100%;
+            background: var(--bg-obsidian);
+            color: var(--text-white);
+            border: 1px solid var(--border-subtle);
+            padding: 6px 8px;
+            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            text-transform: uppercase;
+            cursor: pointer;
         }}
         .cr-filter-btn {{
             margin-top: 10px;
@@ -327,6 +442,7 @@ def build_popup_html(incident: dict) -> str:
                 max-width: none !important;
                 padding: 8px 10px !important;
             }}
+            .cr-banner-img {{ max-height: 52px !important; }}
             .cr-title {{ font-size: 20px !important; }}
             .cr-subtitle {{ font-size: 11px !important; margin-top: 2px !important; }}
             .cr-stats {{ gap: 8px !important; margin-top: 6px !important; padding-top: 6px !important; font-size: 11px !important; }}
@@ -334,318 +450,45 @@ def build_popup_html(incident: dict) -> str:
         }}
     </style>
     <div class="cr-hud">
+        <div class="cr-banner-wrap">
+            <img class="cr-banner-img" src="assets/banner.jpg" alt="ZA Crime Radr OSINT Banner"
+                 onerror="this.parentElement.style.display='none';">
+        </div>
         <div class="cr-title">CRIME RADR</div>
         <div class="cr-subtitle">
-            South Africa &bull; Tactical Incident Tracker (Since 6 July 2025)
+            South Africa &bull; Tactical Incident Tracker
         </div>
         <div class="cr-stats">
-            <span><strong style="color:#dc2626; font-weight:800;">{counts['drug_bust']}</strong> Drug Busts</span>
-            <span><strong style="color:#dc2626; font-weight:800;">{counts['hijacking']}</strong> Hijackings</span>
-            <span><strong style="color:#dc2626; font-weight:800;">{counts['cit_robbery']}</strong> CIT Heists</span>
+            <span><strong id="cr-count-drug" style="color:#dc2626; font-weight:800;">{counts['drug_bust']}</strong> Drug Busts</span>
+            <span><strong id="cr-count-hijack" style="color:#dc2626; font-weight:800;">{counts['hijacking']}</strong> Hijackings</span>
+            <span><strong id="cr-count-cit" style="color:#dc2626; font-weight:800;">{counts['cit_robbery']}</strong> CIT Heists</span>
         </div>
         <div style="margin-top: 8px;">
-            <label for="cr-time-window" style="display:block; font-size:10px; font-weight:800; color:#9ca3af; letter-spacing:0.06em; margin-bottom:4px; text-transform:uppercase;">
-                TIME WINDOW
+            <label for="cr-province-select" style="display:block; font-size:10px; font-weight:800; color:#9ca3af; letter-spacing:0.06em; margin-bottom:4px; text-transform:uppercase;">
+                PROVINCE FOCUS
             </label>
-            <select id="cr-time-window" onchange="crApplyFilters()"
-                    style="width:100%; background:#090b0e; color:#ffffff; border:1px solid #1e2633; padding:6px 8px; font-family:'Space Grotesk',system-ui,sans-serif; font-size:11px; font-weight:800; text-transform:uppercase; cursor:pointer;">
-                <option value="2025-07-01">ALL (FROM 1 JULY 2025)</option>
-                <option value="week">THIS WEEK (7 DAYS)</option>
-                <option value="month">THIS MONTH</option>
-                <option value="2026-07-05">FROM 5 JULY 2026</option>
+            <select id="cr-province-select" class="cr-select" onchange="crApplyFilters(true)">
+                <option value="all" selected>ALL PROVINCES (SOUTH AFRICA)</option>
+                <option value="KwaZulu-Natal">KWAZULU-NATAL</option>
+                <option value="Gauteng">GAUTENG</option>
+                <option value="Western Cape">WESTERN CAPE</option>
+                <option value="Eastern Cape">EASTERN CAPE</option>
+                <option value="Mpumalanga">MPUMALANGA</option>
+                <option value="Free State">FREE STATE</option>
+                <option value="North West">NORTH WEST</option>
+                <option value="Limpopo">LIMPOPO</option>
+                <option value="Northern Cape">NORTHERN CAPE</option>
             </select>
         </div>
-        <button type="button" id="cr-visual-toggle" class="cr-filter-btn" onclick="crToggleVisualIntel()">
-            SHOW VISUAL INTEL ONLY
-        </button>
-        <div style="font-size: 10px; color: #9ca3af; font-weight: 700; margin-top: 8px;">
-            Auto-refreshed every 6h &bull; Last build: {updated_str}
-        </div>
-    </div>
-    <script>
-     (function() {{
-         var visualOnly = false;
-
-         function getCutoff(mode) {{
-             var now = new Date();
-             var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-             if (mode === "week") {{
-                 var d = new Date(today);
-                 d.setDate(today.getDate() - 7);
-                 return d;
-             }}
-             if (mode === "month") {{
-                 return new Date(now.getFullYear(), now.getMonth(), 1);
-             }}
-             if (mode === "2026-07-05") {{
-                 return new Date("2026-07-05T00:00:00");
-             }}
-             return new Date("2025-07-01T00:00:00");
-         }}
-
-         window.crApplyFilters = function() {{
-             var sel = document.getElementById("cr-time-window");
-             var mode = sel ? sel.value : "2025-07-01";
-             var cutoff = getCutoff(mode);
-
-             document.querySelectorAll(".leaflet-marker-icon").forEach(function(icon) {{
-                 var popupHtml = (icon._popup && icon._popup.getContent) ? icon._popup.getContent() : "";
-                 var hasPhoto = popupHtml.indexOf("cr-intel-media") !== -1;
-                 var match = popupHtml.match(/data-reported-at="([0-9]{4}-[0-9]{2}-[0-9]{2})"/);
-                 var incDate = match ? new Date(match[1] + "T00:00:00") : null;
-
-                 var matchesTime = true;
-                 if (cutoff && incDate) {{
-                     matchesTime = incDate >= cutoff;
-                 }}
-                 var matchesVisual = !visualOnly || hasPhoto;
-
-                 icon.style.display = (matchesTime && matchesVisual) ? "" : "none";
-             }});
-         }};
-
-         window.crToggleVisualIntel = function() {{
-             visualOnly = !visualOnly;
-             var btn = document.getElementById("cr-visual-toggle");
-             if (btn) {{
-                 btn.classList.toggle("active", visualOnly);
-                 btn.textContent = visualOnly ? "VISUAL INTEL ONLY: ON (SHOW ALL)" : "SHOW VISUAL INTEL ONLY";
-             }}
-             crApplyFilters();
-         }};
-
-         window.addEventListener("load", function() {{
-             crApplyFilters();
-         }});
-     }})();
- </script>
-    <div class="cr-bottom-bar">
-        <a class="cr-link" href="https://x.com/PotwanaNeo" target="_blank" rel="noopener noreferrer" title="X / Twitter">
-            <span>@PotwanaNeo</span>
-        </a>
-        <span class="cr-divider">&bull;</span>
-        <a class="cr-link" href="https://github.com/wanapo" target="_blank" rel="noopener noreferrer" title="GitHub">
-            <span>@wanapo</span>
-        </a>
-    </div>
-    """
-def generate_map() -> Path:
-    init_db()
-    incidents = fetch_all_incidents()
-
-    counts = {
-        "drug_bust": sum(1 for i in incidents if i.get("category") == "drug_bust"),
-        "hijacking": sum(1 for i in incidents if i.get("category") == "hijacking"),
-        "cit_robbery": sum(1 for i in incidents if i.get("category") == "cit_robbery"),
-    }
-
-    m = folium.Map(
-        location=[-29.0, 24.5],
-        zoom_start=6,
-        tiles="OpenStreetMap",
-        control_scale=True,
-    )
-
-    provinces_geojson = ensure_sa_provinces_geojson()
-    if provinces_geojson:
-        folium.GeoJson(
-            provinces_geojson,
-            name="SA Provinces",
-            style_function=lambda _: {
-                "color": "#4b5563",
-                "weight": 1.2,
-                "fillOpacity": 0.04,
-            },
-        ).add_to(m)
-
-    category_layers = {
-        key: folium.FeatureGroup(name=meta["label"], show=True)
-        for key, meta in CATEGORY_META.items()
-    }
-    for layer in category_layers.values():
-        layer.add_to(m)
-
-    for inc in incidents:
-        cat = inc.get("category")
-        if cat not in CATEGORY_META:
-            continue
-        meta = CATEGORY_META[cat]
-        icon = folium.DivIcon(
-            html=(
-                f'<div style="display:inline-flex;align-items:center;justify-content:center;'
-                f'background:#11161d;border:1px solid {meta["color"]};padding:2px;">'
-                f'{meta["svg"]}</div>'
-            ),
-            icon_size=(34, 28),
-            icon_anchor=(17, 14),
-        )
-        popup = folium.Popup(build_popup_html(inc), max_width=320)
-        folium.Marker(
-            location=[float(inc["latitude"]), float(inc["longitude"])],
-            icon=icon,
-            popup=popup,
-            tooltip=f"{inc.get('title', '')} ({inc.get('reported_at', '')})",
-        ).add_to(category_layers[cat])
-
-    folium.LayerControl(collapsed=False).add_to(m)
-
-    updated_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
-    ui_html = f"""
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
-    <style>
-        :root {{
-            --bg-obsidian: #090b0e;
-            --surface-card: #11161d;
-            --crimson-red: #dc2626;
-            --text-white: #ffffff;
-            --text-grey: #9ca3af;
-            --border-subtle: #1e2633;
-        }}
-        *, *::before, *::after {{
-        }}
-        .leaflet-tile-pane {{
-            filter: grayscale(100%) brightness(1.05) contrast(1.14);
-        }}
-        .leaflet-container {{
-            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-            font-weight: 700;
-        }}
-        .leaflet-bar,
-        .leaflet-bar a,
-        .leaflet-control-zoom-in,
-        .leaflet-control-zoom-out,
-        .leaflet-control-layers {{
-        }}
-        .leaflet-bar a:hover {{
-        }}
-        .leaflet-popup-content-wrapper,
-        .leaflet-popup-tip {{
-        }}
-        .leaflet-popup-content {{
-        }}
-        .cr-hud {{
-            position: fixed;
-            top: 14px;
-            left: 54px;
-            z-index: 9999;
-            background: rgba(17, 22, 29, 0.96);
-            color: var(--text-white);
-            padding: 14px 16px;
-            border: 1px solid var(--crimson-red);
-            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
-            max-width: 390px;
-        }}
-        .cr-title {{
-            font-size: 28px;
-            font-weight: 800;
-            letter-spacing: -0.02em;
-            line-height: 1.02;
-            color: var(--crimson-red);
-            text-transform: uppercase;
-        }}
-        .cr-subtitle {{
-            font-size: 12px;
-            color: var(--text-white);
-            font-weight: 700;
-            margin-top: 6px;
-            line-height: 1.3;
-        }}
-        .cr-stats {{
-            display: flex;
-            flex-wrap: wrap;
-            gap: 12px;
-            margin-top: 10px;
-            padding-top: 9px;
-            border-top: 1px solid var(--border-subtle);
-            font-size: 12px;
-            font-weight: 700;
-            color: var(--text-white);
-        }}
-        .cr-filter-btn {{
-            margin-top: 10px;
-            width: 100%;
-            background: var(--bg-obsidian);
-            color: var(--text-white);
-            border: 1px solid var(--crimson-red);
-            padding: 7px 10px;
-            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-            font-size: 11px;
-            font-weight: 800;
-            letter-spacing: 0.05em;
-            text-transform: uppercase;
-            cursor: pointer;
-        }}
-        .cr-filter-btn.active,
-        .cr-filter-btn:hover {{
-            background: var(--crimson-red);
-            color: var(--text-white);
-        }}
-        .cr-bottom-bar {{
-            position: fixed;
-            bottom: 14px;
-            left: 50%;
-            transform: translateX(-50%);
-            z-index: 9999;
-            display: inline-flex;
-            align-items: center;
-            gap: 16px;
-            background: rgba(17, 22, 29, 0.96);
-            color: var(--text-white);
-            padding: 8px 16px;
-            border: 1px solid var(--border-subtle);
-            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-            font-size: 12px;
-            font-weight: 800;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
-        }}
-        .cr-link {{
-            display: inline-flex;
-            align-items: center;
-            gap: 6px;
-            color: var(--text-white);
-            font-weight: 800;
-            text-decoration: none;
-        }}
-        .cr-link:hover {{
-            color: var(--crimson-red);
-        }}
-        .cr-divider {{
-            color: var(--text-grey);
-            font-weight: 800;
-        }}
-        @media (max-width: 767px) {{
-            .leaflet-top.leaflet-left {{ top: 6px; left: 6px; }}
-            .leaflet-top.leaflet-right {{ top: auto; bottom: 54px; right: 6px; }}
-            .leaflet-bottom.leaflet-left {{ bottom: 48px; left: 6px; }}
-            .leaflet-control-layers {{
-            }}
-            .cr-hud {{
-            }}
-        }}
-    </style>
-    <div class="cr-hud">
-        <div class="cr-title">CRIME RADR</div>
-        <div class="cr-subtitle">
-            South Africa &bull; Tactical Incident Tracker (Since 1 July 2025)
-        </div>
-        <div class="cr-stats">
-            <span><strong style="color:#dc2626; font-weight:800;">{counts['drug_bust']}</strong> Drug Busts</span>
-            <span><strong style="color:#dc2626; font-weight:800;">{counts['hijacking']}</strong> Hijackings</span>
-            <span><strong style="color:#dc2626; font-weight:800;">{counts['cit_robbery']}</strong> CIT Heists</span>
-        </div>
         <div style="margin-top: 8px;">
             <label for="cr-time-window" style="display:block; font-size:10px; font-weight:800; color:#9ca3af; letter-spacing:0.06em; margin-bottom:4px; text-transform:uppercase;">
                 TIME WINDOW
             </label>
-            <select id="cr-time-window" onchange="crApplyFilters()"
-                    style="width:100%; background:#090b0e; color:#ffffff; border:1px solid #1e2633; padding:6px 8px; font-family:'Space Grotesk',system-ui,sans-serif; font-size:11px; font-weight:800; text-transform:uppercase; cursor:pointer;">
-                <option value="2025-07-01">ALL (FROM 1 JULY 2025)</option>
-                <option value="week">THIS WEEK (7 DAYS)</option>
-                <option value="month">THIS MONTH</option>
-                <option value="2026-07-05">FROM 5 JULY 2026</option>
+            <select id="cr-time-window" class="cr-select" onchange="crApplyFilters(false)">
+                <option value="7d">PAST 7 DAYS</option>
+                <option value="30d">PAST 30 DAYS</option>
+                <option value="2025-07-01" selected>SINCE 1 JULY 2025</option>
+                <option value="all">ALL INCIDENTS</option>
             </select>
         </div>
         <button type="button" id="cr-visual-toggle" class="cr-filter-btn" onclick="crToggleVisualIntel()">
@@ -658,56 +501,222 @@ def generate_map() -> Path:
     <script>
         (function() {{
             var visualOnly = false;
+            var mapObj = {map_var};
+            var layersByCat = {layer_var_map};
+            var provGroup = {prov_layer_name};
+            var registry = [];
+            var districtSubLayers = [];
+
+            var DISTRICT_TO_PROVINCE = {{
+                "Alfred Nzo District": "Eastern Cape",
+                "Amathole District": "Eastern Cape",
+                "Buffalo City Metropolitan": "Eastern Cape",
+                "Chris Hani District": "Eastern Cape",
+                "Joe Gqabi District": "Eastern Cape",
+                "Nelson Mandela Bay Metropolitan": "Eastern Cape",
+                "O.R. Tambo District": "Eastern Cape",
+                "Sarah Baartman District": "Eastern Cape",
+                "Fezile Dabi District": "Free State",
+                "Lejweleputswa District": "Free State",
+                "Mangaung Metropolitan": "Free State",
+                "Thabo Mofutsanyana District": "Free State",
+                "Xhariep District": "Free State",
+                "City of Johannesburg Metropolitan": "Gauteng",
+                "City of Tshwane Metropolitan": "Gauteng",
+                "Ekurhuleni Metropolitan": "Gauteng",
+                "Sedibeng District": "Gauteng",
+                "West Rand District": "Gauteng",
+                "Amajuba District": "KwaZulu-Natal",
+                "eThekwini Metropolitan": "KwaZulu-Natal",
+                "iLembe District": "KwaZulu-Natal",
+                "Sisonke District": "KwaZulu-Natal",
+                "Ugu District": "KwaZulu-Natal",
+                "uMgungundlovu District": "KwaZulu-Natal",
+                "Umkhanyakude District": "KwaZulu-Natal",
+                "Umzinyathi District": "KwaZulu-Natal",
+                "Uthukela District": "KwaZulu-Natal",
+                "uThungulu District": "KwaZulu-Natal",
+                "Zululand District": "KwaZulu-Natal",
+                "Capricorn District": "Limpopo",
+                "Mopani District": "Limpopo",
+                "Sekhukhune District": "Limpopo",
+                "Vhembe District": "Limpopo",
+                "Waterberg District": "Limpopo",
+                "Ehlanzeni District": "Mpumalanga",
+                "Gert Sibande District": "Mpumalanga",
+                "Nkangala District": "Mpumalanga",
+                "Frances Baard District": "Northern Cape",
+                "John Taolo Gaetsewe District": "Northern Cape",
+                "Namakwa District": "Northern Cape",
+                "Pixley ka Seme District": "Northern Cape",
+                "ZF Mgcawu District": "Northern Cape",
+                "Bojanala Platinum District": "North West",
+                "Dr Kenneth Kaunda District": "North West",
+                "Dr Ruth Segomotsi Mompati District": "North West",
+                "Ngaka Modiri Molema District": "North West",
+                "Cape Winelands District": "Western Cape",
+                "Central Karoo District": "Western Cape",
+                "City of Cape Town": "Western Cape",
+                "Eden District": "Western Cape",
+                "West Coast District": "Western Cape"
+            }};
 
             function getCutoff(mode) {{
+                if (mode === "all") return null;
                 var now = new Date();
                 var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-                if (mode === "week") {{
-                    var d = new Date(today);
-                    d.setDate(today.getDate() - 7);
-                    return d;
+                if (mode === "7d") {{
+                    var d7 = new Date(today);
+                    d7.setDate(today.getDate() - 7);
+                    return d7;
                 }}
-                if (mode === "month") {{
-                    return new Date(now.getFullYear(), now.getMonth(), 1);
-                }}
-                if (mode === "2026-07-05") {{
-                    return new Date("2026-07-05T00:00:00");
+                if (mode === "30d") {{
+                    var d30 = new Date(today);
+                    d30.setDate(today.getDate() - 30);
+                    return d30;
                 }}
                 return new Date("2025-07-01T00:00:00");
             }}
 
-            window.crApplyFilters = function() {{
+            function indexProvinceSubLayers() {{
+                districtSubLayers = [];
+                if (!provGroup || !provGroup.eachLayer) return;
+                provGroup.eachLayer(function(layer) {{
+                    if (layer.eachLayer) {{
+                        layer.eachLayer(function(sub) {{
+                            var fname = (sub.feature && sub.feature.properties && sub.feature.properties.name) || "";
+                            var provName = DISTRICT_TO_PROVINCE[fname] || "";
+                            districtSubLayers.push({{ layer: sub, province: provName }});
+                        }});
+                    }} else {{
+                        var fname = (layer.feature && layer.feature.properties && layer.feature.properties.name) || "";
+                        var provName = DISTRICT_TO_PROVINCE[fname] || "";
+                        districtSubLayers.push({{ layer: layer, province: provName }});
+                    }}
+                }});
+            }}
+
+            function applyProvinceBoundary(selectedProv, shouldZoom) {{
+                if (!provGroup || !districtSubLayers.length) return;
+                if (!mapObj.hasLayer(provGroup)) {{
+                    mapObj.addLayer(provGroup);
+                }}
+                var matchedBounds = null;
+                districtSubLayers.forEach(function(item) {{
+                    var match = (selectedProv === "all") || (item.province === selectedProv);
+                    if (match) {{
+                        if (!provGroup.hasLayer(item.layer)) {{
+                            provGroup.addLayer(item.layer);
+                        }}
+                        if (selectedProv !== "all" && item.layer.getBounds) {{
+                            var b = item.layer.getBounds();
+                            if (b && b.isValid()) {{
+                                matchedBounds = matchedBounds ? matchedBounds.extend(b) : L.latLngBounds(b.getSouthWest(), b.getNorthEast());
+                            }}
+                        }}
+                    }} else {{
+                        if (provGroup.hasLayer(item.layer)) {{
+                            provGroup.removeLayer(item.layer);
+                        }}
+                    }}
+                }});
+
+                if (shouldZoom) {{
+                    if (selectedProv === "all") {{
+                        mapObj.setView([-29.0, 24.5], 6);
+                    }} else if (matchedBounds && matchedBounds.isValid()) {{
+                        mapObj.fitBounds(matchedBounds, {{ padding: [28, 28], maxZoom: 9 }});
+                    }}
+                }}
+            }}
+
+            function indexMarkers() {{
+                registry = [];
+                Object.keys(layersByCat).forEach(function(cat) {{
+                    var fg = layersByCat[cat];
+                    if (!fg || !fg.eachLayer) return;
+                    fg.eachLayer(function(marker) {{
+                        var htmlStr = (marker.getPopup && marker.getPopup()) ? marker.getPopup().getContent() : "";
+                        var dMatch = htmlStr.match(/data-reported-at="([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})"/);
+                        var pMatch = htmlStr.match(/data-province="([^"]*)"/);
+                        var incDate = dMatch ? new Date(dMatch[1] + "T00:00:00") : null;
+                        var prov = pMatch ? pMatch[1] : "";
+                        var hasMedia = htmlStr.indexOf("cr-intel-media") !== -1;
+                        registry.push({{
+                            cat: cat,
+                            fg: fg,
+                            marker: marker,
+                            incDate: incDate,
+                            province: prov,
+                            hasMedia: hasMedia
+                        }});
+                    }});
+                }});
+            }}
+
+            window.crApplyFilters = function(shouldZoom) {{
+                var provSel = document.getElementById("cr-province-select");
+                var selectedProv = provSel ? provSel.value : "all";
+                applyProvinceBoundary(selectedProv, !!shouldZoom);
+
                 var sel = document.getElementById("cr-time-window");
                 var mode = sel ? sel.value : "2025-07-01";
                 var cutoff = getCutoff(mode);
+                var visibleCounts = {{ drug_bust: 0, hijacking: 0, cit_robbery: 0 }};
 
-                document.querySelectorAll(".leaflet-marker-icon").forEach(function(icon) {{
-                    var popupHtml = (icon._popup && icon._popup.getContent) ? icon._popup.getContent() : "";
-                    var hasPhoto = popupHtml.indexOf("cr-intel-media") !== -1;
-                    var match = popupHtml.match(/data-reported-at="([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})"/);
-                    var incDate = match ? new Date(match[1] + "T00:00:00") : null;
-
+                registry.forEach(function(item) {{
+                    var matchesProv = (selectedProv === "all") || (item.province === selectedProv);
                     var matchesTime = true;
-                    if (cutoff && incDate) {{
-                        matchesTime = incDate >= cutoff;
+                    if (cutoff && item.incDate) {{
+                        matchesTime = item.incDate >= cutoff;
                     }}
+                    var matchesVisual = !visualOnly || item.hasMedia;
+                    var show = matchesProv && matchesTime && matchesVisual;
 
-                    icon.style.display = (matchesTime && matchesVisual) ? "" : "none";
+                    if (show) {{
+                        if (!item.fg.hasLayer(item.marker)) {{
+                            item.fg.addLayer(item.marker);
+                        }}
+                        if (visibleCounts[item.cat] !== undefined) {{
+                            visibleCounts[item.cat] += 1;
+                        }}
+                    }} else {{
+                        if (item.fg.hasLayer(item.marker)) {{
+                            item.fg.removeLayer(item.marker);
+                        }}
+                    }}
                 }});
+
+                var elDrug = document.getElementById("cr-count-drug");
+                var elHijack = document.getElementById("cr-count-hijack");
+                var elCit = document.getElementById("cr-count-cit");
+                if (elDrug) elDrug.textContent = visibleCounts.drug_bust;
+                if (elHijack) elHijack.textContent = visibleCounts.hijacking;
+                if (elCit) elCit.textContent = visibleCounts.cit_robbery;
             }};
 
             window.crToggleVisualIntel = function() {{
+                visualOnly = !visualOnly;
                 var btn = document.getElementById("cr-visual-toggle");
                 if (btn) {{
                     btn.classList.toggle("active", visualOnly);
                     btn.textContent = visualOnly ? "VISUAL INTEL ONLY: ON (SHOW ALL)" : "SHOW VISUAL INTEL ONLY";
                 }}
-                crApplyFilters();
+                crApplyFilters(false);
             }};
 
-            window.addEventListener("load", function() {{
-                crApplyFilters();
-            }});
+            function initFilterEngine() {{
+                indexProvinceSubLayers();
+                indexMarkers();
+                crApplyFilters(false);
+            }}
+
+            if (document.readyState === "loading") {{
+                document.addEventListener("DOMContentLoaded", initFilterEngine);
+            }} else {{
+                initFilterEngine();
+            }}
+            window.addEventListener("load", initFilterEngine);
         }})();
     </script>
     <div class="cr-bottom-bar">
