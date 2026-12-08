@@ -142,7 +142,7 @@ def build_popup_html(incident: dict) -> str:
         img_block = f'<div style="margin:6px 0;">{svg_fallback}</div>'
 
     return f"""
-    <div class="cr-intel-card" style="font-family:'Space Grotesk',system-ui,-apple-system,sans-serif; width:290px; color:#ffffff; background:#11161d; border:1px solid #dc2626; padding:10px;">
+    <div class="cr-intel-card" data-reported-at="{html.escape(incident['reported_at'])}" style="font-family:'Space Grotesk',system-ui,-apple-system,sans-serif; width:290px; color:#ffffff; background:#11161d; border:1px solid #dc2626; padding:10px;"
         <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding-bottom:6px; border-bottom:1px solid #1e2633;">
             <span class="cr-intel-tag" style="display:inline-block; background:{meta['badge_bg']}; color:#ffffff; font-size:10px; font-weight:800; padding:2px 7px; text-transform:uppercase; letter-spacing:0.06em;">
                 {html.escape(meta['label'])}
@@ -343,6 +343,311 @@ def build_popup_html(incident: dict) -> str:
             <span><strong style="color:#dc2626; font-weight:800;">{counts['hijacking']}</strong> Hijackings</span>
             <span><strong style="color:#dc2626; font-weight:800;">{counts['cit_robbery']}</strong> CIT Heists</span>
         </div>
+        <div style="margin-top: 8px;">
+            <label for="cr-time-window" style="display:block; font-size:10px; font-weight:800; color:#9ca3af; letter-spacing:0.06em; margin-bottom:4px; text-transform:uppercase;">
+                TIME WINDOW
+            </label>
+            <select id="cr-time-window" onchange="crApplyFilters()"
+                    style="width:100%; background:#090b0e; color:#ffffff; border:1px solid #1e2633; padding:6px 8px; font-family:'Space Grotesk',system-ui,sans-serif; font-size:11px; font-weight:800; text-transform:uppercase; cursor:pointer;">
+                <option value="2025-07-01">ALL (FROM 1 JULY 2025)</option>
+                <option value="week">THIS WEEK (7 DAYS)</option>
+                <option value="month">THIS MONTH</option>
+                <option value="2026-07-05">FROM 5 JULY 2026</option>
+            </select>
+        </div>
+        <button type="button" id="cr-visual-toggle" class="cr-filter-btn" onclick="crToggleVisualIntel()">
+            SHOW VISUAL INTEL ONLY
+        </button>
+        <div style="font-size: 10px; color: #9ca3af; font-weight: 700; margin-top: 8px;">
+            Auto-refreshed every 6h &bull; Last build: {updated_str}
+        </div>
+    </div>
+    <script>
+     (function() {{
+         var visualOnly = false;
+
+         function getCutoff(mode) {{
+             var now = new Date();
+             var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+             if (mode === "week") {{
+                 var d = new Date(today);
+                 d.setDate(today.getDate() - 7);
+                 return d;
+             }}
+             if (mode === "month") {{
+                 return new Date(now.getFullYear(), now.getMonth(), 1);
+             }}
+             if (mode === "2026-07-05") {{
+                 return new Date("2026-07-05T00:00:00");
+             }}
+             return new Date("2025-07-01T00:00:00");
+         }}
+
+         window.crApplyFilters = function() {{
+             var sel = document.getElementById("cr-time-window");
+             var mode = sel ? sel.value : "2025-07-01";
+             var cutoff = getCutoff(mode);
+
+             document.querySelectorAll(".leaflet-marker-icon").forEach(function(icon) {{
+                 var popupHtml = (icon._popup && icon._popup.getContent) ? icon._popup.getContent() : "";
+                 var hasPhoto = popupHtml.indexOf("cr-intel-media") !== -1;
+                 var match = popupHtml.match(/data-reported-at="([0-9]{4}-[0-9]{2}-[0-9]{2})"/);
+                 var incDate = match ? new Date(match[1] + "T00:00:00") : null;
+
+                 var matchesTime = true;
+                 if (cutoff && incDate) {{
+                     matchesTime = incDate >= cutoff;
+                 }}
+                 var matchesVisual = !visualOnly || hasPhoto;
+
+                 icon.style.display = (matchesTime && matchesVisual) ? "" : "none";
+             }});
+         }};
+
+         window.crToggleVisualIntel = function() {{
+             visualOnly = !visualOnly;
+             var btn = document.getElementById("cr-visual-toggle");
+             if (btn) {{
+                 btn.classList.toggle("active", visualOnly);
+                 btn.textContent = visualOnly ? "VISUAL INTEL ONLY: ON (SHOW ALL)" : "SHOW VISUAL INTEL ONLY";
+             }}
+             crApplyFilters();
+         }};
+
+         window.addEventListener("load", function() {{
+             crApplyFilters();
+         }});
+     }})();
+ </script>
+    <div class="cr-bottom-bar">
+        <a class="cr-link" href="https://x.com/PotwanaNeo" target="_blank" rel="noopener noreferrer" title="X / Twitter">
+            <span>@PotwanaNeo</span>
+        </a>
+        <span class="cr-divider">&bull;</span>
+        <a class="cr-link" href="https://github.com/wanapo" target="_blank" rel="noopener noreferrer" title="GitHub">
+            <span>@wanapo</span>
+        </a>
+    </div>
+    """
+def generate_map() -> Path:
+    init_db()
+    incidents = fetch_all_incidents()
+
+    counts = {
+        "drug_bust": sum(1 for i in incidents if i.get("category") == "drug_bust"),
+        "hijacking": sum(1 for i in incidents if i.get("category") == "hijacking"),
+        "cit_robbery": sum(1 for i in incidents if i.get("category") == "cit_robbery"),
+    }
+
+    m = folium.Map(
+        location=[-29.0, 24.5],
+        zoom_start=6,
+        tiles="OpenStreetMap",
+        control_scale=True,
+    )
+
+    provinces_geojson = ensure_sa_provinces_geojson()
+    if provinces_geojson:
+        folium.GeoJson(
+            provinces_geojson,
+            name="SA Provinces",
+            style_function=lambda _: {
+                "color": "#4b5563",
+                "weight": 1.2,
+                "fillOpacity": 0.04,
+            },
+        ).add_to(m)
+
+    category_layers = {
+        key: folium.FeatureGroup(name=meta["label"], show=True)
+        for key, meta in CATEGORY_META.items()
+    }
+    for layer in category_layers.values():
+        layer.add_to(m)
+
+    for inc in incidents:
+        cat = inc.get("category")
+        if cat not in CATEGORY_META:
+            continue
+        meta = CATEGORY_META[cat]
+        icon = folium.DivIcon(
+            html=(
+                f'<div style="display:inline-flex;align-items:center;justify-content:center;'
+                f'background:#11161d;border:1px solid {meta["color"]};padding:2px;">'
+                f'{meta["svg"]}</div>'
+            ),
+            icon_size=(34, 28),
+            icon_anchor=(17, 14),
+        )
+        popup = folium.Popup(build_popup_html(inc), max_width=320)
+        folium.Marker(
+            location=[float(inc["latitude"]), float(inc["longitude"])],
+            icon=icon,
+            popup=popup,
+            tooltip=f"{inc.get('title', '')} ({inc.get('reported_at', '')})",
+        ).add_to(category_layers[cat])
+
+    folium.LayerControl(collapsed=False).add_to(m)
+
+    updated_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+    ui_html = f"""
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {{
+            --bg-obsidian: #090b0e;
+            --surface-card: #11161d;
+            --crimson-red: #dc2626;
+            --text-white: #ffffff;
+            --text-grey: #9ca3af;
+            --border-subtle: #1e2633;
+        }}
+        *, *::before, *::after {{
+        }}
+        .leaflet-tile-pane {{
+            filter: grayscale(100%) brightness(1.05) contrast(1.14);
+        }}
+        .leaflet-container {{
+            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+            font-weight: 700;
+        }}
+        .leaflet-bar,
+        .leaflet-bar a,
+        .leaflet-control-zoom-in,
+        .leaflet-control-zoom-out,
+        .leaflet-control-layers {{
+        }}
+        .leaflet-bar a:hover {{
+        }}
+        .leaflet-popup-content-wrapper,
+        .leaflet-popup-tip {{
+        }}
+        .leaflet-popup-content {{
+        }}
+        .cr-hud {{
+            position: fixed;
+            top: 14px;
+            left: 54px;
+            z-index: 9999;
+            background: rgba(17, 22, 29, 0.96);
+            color: var(--text-white);
+            padding: 14px 16px;
+            border: 1px solid var(--crimson-red);
+            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+            max-width: 390px;
+        }}
+        .cr-title {{
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+            line-height: 1.02;
+            color: var(--crimson-red);
+            text-transform: uppercase;
+        }}
+        .cr-subtitle {{
+            font-size: 12px;
+            color: var(--text-white);
+            font-weight: 700;
+            margin-top: 6px;
+            line-height: 1.3;
+        }}
+        .cr-stats {{
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-top: 10px;
+            padding-top: 9px;
+            border-top: 1px solid var(--border-subtle);
+            font-size: 12px;
+            font-weight: 700;
+            color: var(--text-white);
+        }}
+        .cr-filter-btn {{
+            margin-top: 10px;
+            width: 100%;
+            background: var(--bg-obsidian);
+            color: var(--text-white);
+            border: 1px solid var(--crimson-red);
+            padding: 7px 10px;
+            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            cursor: pointer;
+        }}
+        .cr-filter-btn.active,
+        .cr-filter-btn:hover {{
+            background: var(--crimson-red);
+            color: var(--text-white);
+        }}
+        .cr-bottom-bar {{
+            position: fixed;
+            bottom: 14px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 9999;
+            display: inline-flex;
+            align-items: center;
+            gap: 16px;
+            background: rgba(17, 22, 29, 0.96);
+            color: var(--text-white);
+            padding: 8px 16px;
+            border: 1px solid var(--border-subtle);
+            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+            font-size: 12px;
+            font-weight: 800;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
+        }}
+        .cr-link {{
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--text-white);
+            font-weight: 800;
+            text-decoration: none;
+        }}
+        .cr-link:hover {{
+            color: var(--crimson-red);
+        }}
+        .cr-divider {{
+            color: var(--text-grey);
+            font-weight: 800;
+        }}
+        @media (max-width: 767px) {{
+            .leaflet-top.leaflet-left {{ top: 6px; left: 6px; }}
+            .leaflet-top.leaflet-right {{ top: auto; bottom: 54px; right: 6px; }}
+            .leaflet-bottom.leaflet-left {{ bottom: 48px; left: 6px; }}
+            .leaflet-control-layers {{
+            }}
+            .cr-hud {{
+            }}
+        }}
+    </style>
+    <div class="cr-hud">
+        <div class="cr-title">CRIME RADR</div>
+        <div class="cr-subtitle">
+            South Africa &bull; Tactical Incident Tracker (Since 1 July 2025)
+        </div>
+        <div class="cr-stats">
+            <span><strong style="color:#dc2626; font-weight:800;">{counts['drug_bust']}</strong> Drug Busts</span>
+            <span><strong style="color:#dc2626; font-weight:800;">{counts['hijacking']}</strong> Hijackings</span>
+            <span><strong style="color:#dc2626; font-weight:800;">{counts['cit_robbery']}</strong> CIT Heists</span>
+        </div>
+        <div style="margin-top: 8px;">
+            <label for="cr-time-window" style="display:block; font-size:10px; font-weight:800; color:#9ca3af; letter-spacing:0.06em; margin-bottom:4px; text-transform:uppercase;">
+                TIME WINDOW
+            </label>
+            <select id="cr-time-window" onchange="crApplyFilters()"
+                    style="width:100%; background:#090b0e; color:#ffffff; border:1px solid #1e2633; padding:6px 8px; font-family:'Space Grotesk',system-ui,sans-serif; font-size:11px; font-weight:800; text-transform:uppercase; cursor:pointer;">
+                <option value="2025-07-01">ALL (FROM 1 JULY 2025)</option>
+                <option value="week">THIS WEEK (7 DAYS)</option>
+                <option value="month">THIS MONTH</option>
+                <option value="2026-07-05">FROM 5 JULY 2026</option>
+            </select>
+        </div>
         <button type="button" id="cr-visual-toggle" class="cr-filter-btn" onclick="crToggleVisualIntel()">
             SHOW VISUAL INTEL ONLY
         </button>
@@ -353,21 +658,56 @@ def build_popup_html(incident: dict) -> str:
     <script>
         (function() {{
             var visualOnly = false;
+
+            function getCutoff(mode) {{
+                var now = new Date();
+                var today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+                if (mode === "week") {{
+                    var d = new Date(today);
+                    d.setDate(today.getDate() - 7);
+                    return d;
+                }}
+                if (mode === "month") {{
+                    return new Date(now.getFullYear(), now.getMonth(), 1);
+                }}
+                if (mode === "2026-07-05") {{
+                    return new Date("2026-07-05T00:00:00");
+                }}
+                return new Date("2025-07-01T00:00:00");
+            }}
+
+            window.crApplyFilters = function() {{
+                var sel = document.getElementById("cr-time-window");
+                var mode = sel ? sel.value : "2025-07-01";
+                var cutoff = getCutoff(mode);
+
+                document.querySelectorAll(".leaflet-marker-icon").forEach(function(icon) {{
+                    var popupHtml = (icon._popup && icon._popup.getContent) ? icon._popup.getContent() : "";
+                    var hasPhoto = popupHtml.indexOf("cr-intel-media") !== -1;
+                    var match = popupHtml.match(/data-reported-at="([0-9]{{4}}-[0-9]{{2}}-[0-9]{{2}})"/);
+                    var incDate = match ? new Date(match[1] + "T00:00:00") : null;
+
+                    var matchesTime = true;
+                    if (cutoff && incDate) {{
+                        matchesTime = incDate >= cutoff;
+                    }}
+
+                    icon.style.display = (matchesTime && matchesVisual) ? "" : "none";
+                }});
+            }};
+
             window.crToggleVisualIntel = function() {{
-                visualOnly = !visualOnly;
                 var btn = document.getElementById("cr-visual-toggle");
                 if (btn) {{
                     btn.classList.toggle("active", visualOnly);
                     btn.textContent = visualOnly ? "VISUAL INTEL ONLY: ON (SHOW ALL)" : "SHOW VISUAL INTEL ONLY";
                 }}
-                document.querySelectorAll(".leaflet-marker-icon").forEach(function(icon) {{
-                    var popupHtml = (icon._popup && icon._popup.getContent) ? icon._popup.getContent() : "";
-                    var hasPhoto = popupHtml.indexOf("cr-intel-media") !== -1;
-                    if (!hasPhoto) {{
-                        icon.style.display = visualOnly ? "none" : "";
-                    }}
-                }});
+                crApplyFilters();
             }};
+
+            window.addEventListener("load", function() {{
+                crApplyFilters();
+            }});
         }})();
     </script>
     <div class="cr-bottom-bar">
@@ -380,3 +720,8 @@ def build_popup_html(incident: dict) -> str:
         </a>
     </div>
     """
+    m.get_root().html.add_child(folium.Element(ui_html))
+
+    OUTPUT_HTML.parent.mkdir(parents=True, exist_ok=True)
+    m.save(str(OUTPUT_HTML))
+    return OUTPUT_HTML
