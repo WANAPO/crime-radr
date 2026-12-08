@@ -1,9 +1,17 @@
+import hashlib
 import json
 import os
 from pathlib import Path
 from typing import Any
 import requests
-from src.crawlers import crawl_google_rss, crawl_media_outlets, crawl_saps_statements
+from src.crawlers import (
+    _fetch_article_body_and_images,
+    crawl_bing_rss,
+    crawl_google_rss,
+    crawl_media_outlets,
+    crawl_saps_statements,
+    crawl_sars_releases,
+)
 from src.db import MIN_DATE, init_db, upsert_incident
 from src.parser import parse_post
 
@@ -69,6 +77,48 @@ def fetch_from_local_feed() -> list[dict[str, Any]]:
         return json.load(f)
 
 
+def _normalize_extra_rss(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    normalized: list[dict[str, Any]] = []
+    for item in items:
+        if "source_id" in item and "text" in item:
+            normalized.append(item)
+            continue
+        url = (item.get("url") or item.get("source_url") or "").strip()
+        title = (item.get("title") or "").strip()
+        summary = (item.get("summary") or "").strip()
+        if not url or not title:
+            continue
+        sid = "extra_" + hashlib.sha256(url.encode("utf-8")).hexdigest()[:16]
+        normalized.append(
+            {
+                "source_id": sid,
+                "reported_at": (item.get("published_at") or "")[:10] or MIN_DATE,
+                "text": f"{title}. {summary}".strip(),
+                "source_url": url,
+                "image_url": item.get("image_url"),
+            }
+        )
+    return normalized
+
+
+def _attach_missing_images(parsed: dict[str, Any], max_attempts_state: list[int]) -> None:
+    if parsed.get("image_url") or max_attempts_state[0] <= 0:
+        return
+    src_url = (parsed.get("source_url") or "").strip()
+    if not src_url or "news.google.com/rss/" in src_url:
+        return
+    max_attempts_state[0] -= 1
+    _, imgs = _fetch_article_body_and_images(src_url)
+    if imgs:
+        parsed["image_url"] = imgs[0]
+        details = parsed.setdefault("details", {})
+        gallery = list(details.get("gallery") or [])
+        for u in imgs[:3]:
+            if u not in gallery:
+                gallery.append(u)
+        details["gallery"] = gallery[:3]
+
+
 def run_ingestion() -> int:
     init_db()
     raw_posts: list[dict[str, Any]] = []
@@ -80,16 +130,21 @@ def run_ingestion() -> int:
         except Exception as exc:
             print(f"[WARN] X API fetch failed: {exc}")
 
-    # Multi-source crawlers: Google RSS, SABC/ECR/North Coast Courier/Phoenix Tabloid/Pretoria News/IOL/SA newspapers, & SAPS
     raw_posts.extend(crawl_google_rss())
     raw_posts.extend(crawl_media_outlets(max_per_page=8))
     raw_posts.extend(crawl_saps_statements(max_items=25))
+    raw_posts.extend(_normalize_extra_rss(crawl_sars_releases(max_items=15)))
+    raw_posts.extend(_normalize_extra_rss(crawl_bing_rss(max_per_feed=15)))
     raw_posts.extend(fetch_from_local_feed())
 
     saved = 0
+    img_budget = [35]
     for post in raw_posts:
         parsed = parse_post(post)
-        if parsed and upsert_incident(parsed):
+        if not parsed:
+            continue
+        _attach_missing_images(parsed, img_budget)
+        if upsert_incident(parsed):
             saved += 1
     return saved
 

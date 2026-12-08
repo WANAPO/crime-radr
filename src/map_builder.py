@@ -119,38 +119,43 @@ def build_popup_html(incident: dict) -> str:
     img_block = ""
     if gallery:
         img_tags = "".join(
-            '<img src="' + html.escape(url) + '" alt="Incident photo" '
-            'style="width:100%; max-height:135px; object-fit:cover; border-radius:2px; border:1px solid #3f3f46; margin-bottom:4px;" '
-            'onerror="this.style.display=\'none\';">'
+            '<div class="cr-intel-media" style="margin:0 0 6px 0; border:1px solid #262c36; background:#090c10; overflow:hidden;">'
+            '<img src="' + html.escape(url) + '" alt="Incident photo" loading="lazy" '
+            'style="width:100%; max-height:150px; object-fit:cover; display:block; border-radius:0;" '
+            'onerror="this.parentElement.style.display=\'none\';">'
+            '</div>'
             for url in gallery[:2]
             if url
         )
         if img_tags:
             img_block = f'<div style="margin:6px 0;">{img_tags}</div>'
-            img_block = f'<div style="margin:6px 0;">{img_tags}</div>'
 
     return f"""
-    <div style="font-family:'Space Grotesk',system-ui,-apple-system,sans-serif; width:265px; color:#ffffff; background:#18181b; border:1px solid #71717a; padding:10px; border-radius:8px;">
-        <span style="display:inline-block; background:{meta['badge_bg']}; color:#ffffff; font-size:10px; font-weight:800; padding:2px 8px; border-radius:999px; text-transform:uppercase; letter-spacing:0.04em;">
-            {html.escape(meta['label'])}
-        </span>
-        <h4 style="margin:6px 0 3px 0; font-size:13px; font-weight:800; color:#ffffff; line-height:1.25;">
+    <div class="cr-intel-card" style="font-family:'Space Grotesk',system-ui,-apple-system,sans-serif; width:285px; color:#e6edf3; background:#0d1117; border:1px solid #262c36; border-top:3px solid {meta['badge_bg']}; padding:10px; border-radius:0;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding-bottom:6px; border-bottom:1px solid #262c36;">
+            <span class="cr-intel-tag" style="display:inline-block; background:{meta['badge_bg']}; color:#ffffff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:0; text-transform:uppercase; letter-spacing:0.06em;">
+                {html.escape(meta['label'])}
+            </span>
+            <span style="font-size:10px; color:#e3b341; font-weight:700; letter-spacing:0.03em;">
+                {html.escape(incident['reported_at'])} &bull; {html.escape(incident.get('province', 'N/A'))}
+            </span>
+        </div>
+        <h4 style="margin:7px 0 6px 0; font-size:13px; font-weight:800; color:#ffffff; line-height:1.25; text-transform:uppercase;">
             {html.escape(incident['title'])}
         </h4>
-        <div style="font-size:11px; color:#d4d4d8; font-weight:700; margin-bottom:5px;">
-            {html.escape(incident['reported_at'])} &bull; {html.escape(incident.get('province', 'N/A'))}
-        </div>
         {img_block}
-        <div style="font-size:11px; background:#27272a; border:1px solid #52525b; padding:6px 8px; border-radius:5px; margin:6px 0; color:#ffffff;">
+        <div class="cr-intel-details" style="font-size:11px; background:#161b22; border:1px solid #262c36; padding:6px 8px; border-radius:0; margin:6px 0; color:#e6edf3;">
             {detail_rows}
         </div>
-        <p style="font-size:11px; line-height:1.35; color:#e4e4e7; font-weight:600; margin:5px 0;">
+        <p style="font-size:11px; line-height:1.4; color:#c9d1d9; font-weight:600; margin:6px 0;">
             {html.escape(incident['summary'])}
         </p>
-        <a href="{html.escape(incident['source_url'])}" target="_blank" rel="noopener noreferrer"
-           style="display:inline-block; margin-top:4px; font-size:11px; color:#ef4444; text-decoration:none; font-weight:800;">
-            VIEW SOURCE POST &rarr;
-        </a>
+        <div style="padding-top:6px; border-top:1px solid #262c36; display:flex; justify-content:space-between; align-items:center;">
+            <a href="{html.escape(incident['source_url'])}" target="_blank" rel="noopener noreferrer"
+               style="display:inline-block; font-size:11px; color:#ef4444; text-decoration:none; font-weight:800; letter-spacing:0.04em;">
+                OPEN INTEL &rarr;
+            </a>
+        </div>
     </div>
     """
 
@@ -277,11 +282,32 @@ def generate_map() -> Path:
             font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
             font-weight: 700;
         }}
+        .leaflet-popup-content-wrapper,
+        .leaflet-popup-tip,
+        .leaflet-control-zoom a,
+        .cr-hud,
+        .cr-bottom-bar,
+        .cr-intel-card {{
+            border-radius: 0 !important;
+        }}
+        .leaflet-popup-content-wrapper {{
+            background: #0d1117 !important;
+            color: #e6edf3 !important;
+            border: 1px solid #262c36 !important;
+            padding: 0 !important;
+            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75) !important;
+        }}
+        .leaflet-popup-content {{
+            margin: 0 !important;
+        }}
+        .leaflet-popup-tip {{
+            background: #0d1117 !important;
+        }}
         .leaflet-control-layers {{
-            background: rgba(24, 24, 27, 0.96) !important;
+            background: rgba(13, 17, 23, 0.96) !important;
             color: #ffffff !important;
-            border: 1px solid #a1a1aa !important;
-            border-radius: 8px !important;
+            border: 1px solid #262c36 !important;
+            border-radius: 0 !important;
             font-weight: 700 !important;
             box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
         }}
@@ -290,11 +316,11 @@ def generate_map() -> Path:
             top: 14px;
             left: 54px;
             z-index: 9999;
-            background: rgba(24, 24, 27, 0.96);
+            background: rgba(13, 17, 23, 0.96);
             color: #ffffff;
             padding: 14px 18px;
-            border-radius: 10px;
-            border: 1px solid #a1a1aa;
+            border-radius: 0 !important;
+            border: 1px solid #262c36;
             font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
             box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
             max-width: 380px;
@@ -333,11 +359,11 @@ def generate_map() -> Path:
             display: inline-flex;
             align-items: center;
             gap: 16px;
-            background: rgba(24, 24, 27, 0.96);
+            background: rgba(13, 17, 23, 0.96);
             color: #ffffff;
             padding: 8px 16px;
-            border-radius: 999px;
-            border: 1px solid #a1a1aa;
+            border-radius: 0 !important;
+            border: 1px solid #262c36;
             font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
             font-size: 12px;
             font-weight: 800;
