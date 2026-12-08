@@ -110,33 +110,44 @@ def build_popup_html(incident: dict) -> str:
         val_str = str(v).strip() or "N/A"
         val = html.escape(val_str)
         detail_rows += (
-            f"<div style='margin:2px 0;'>"
-            f"<strong style='color:#ef4444; font-weight:800;'>{label}:</strong> "
-            f"<span style='color:#ffffff; font-weight:700;'>{val}</span>"
+            f"<div style=\"margin:2px 0;\">"
+            f"<strong style=\"color:#dc2626; font-weight:800;\">{label}:</strong> "
+            f"<span style=\"color:#ffffff; font-weight:700;\">{val}</span>"
             f"</div>"
         )
 
-    img_block = ""
-    if gallery:
+    svg_fallback = (
+        '<div style="width:100%; height:112px; background:#090b0e; border:1px solid #1e2633; '
+        'display:flex; flex-direction:column; align-items:center; justify-content:center; '
+        'color:#9ca3af; font-size:10px; font-weight:800; letter-spacing:0.08em; text-transform:uppercase;">'
+        '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" style="margin-bottom:5px;" aria-hidden="true">'
+        '<rect x="3" y="4" width="18" height="16"/><circle cx="12" cy="12" r="3"/><line x1="12" y1="2" x2="12" y2="6"/><line x1="12" y1="18" x2="12" y2="22"/>'
+        '</svg>'
+        '<span>NO PHOTO INTEL // LOG ENTRY</span>'
+        '</div>'
+    )
+
+    if gallery and any(url for url in gallery[:2]):
         img_tags = "".join(
-            '<div class="cr-intel-media" style="margin:0 0 6px 0; border:1px solid #262c36; background:#090c10; overflow:hidden;">'
+            '<div class="cr-intel-media" style="margin:0 0 6px 0; border:1px solid #1e2633; background:#090b0e; overflow:hidden;">'
             '<img src="' + html.escape(url) + '" alt="Incident photo" loading="lazy" '
-            'style="width:100%; max-height:150px; object-fit:cover; display:block; border-radius:0;" '
+            'style="width:100%; max-height:150px; object-fit:cover; display:block;" '
             'onerror="this.parentElement.style.display=\'none\';">'
             '</div>'
             for url in gallery[:2]
             if url
         )
-        if img_tags:
-            img_block = f'<div style="margin:6px 0;">{img_tags}</div>'
+        img_block = f'<div style="margin:6px 0;">{img_tags}</div>'
+    else:
+        img_block = f'<div style="margin:6px 0;">{svg_fallback}</div>'
 
     return f"""
-    <div class="cr-intel-card" style="font-family:'Space Grotesk',system-ui,-apple-system,sans-serif; width:285px; color:#e6edf3; background:#0d1117; border:1px solid #262c36; border-top:3px solid {meta['badge_bg']}; padding:10px; border-radius:0;">
-        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding-bottom:6px; border-bottom:1px solid #262c36;">
-            <span class="cr-intel-tag" style="display:inline-block; background:{meta['badge_bg']}; color:#ffffff; font-size:10px; font-weight:800; padding:2px 7px; border-radius:0; text-transform:uppercase; letter-spacing:0.06em;">
+    <div class="cr-intel-card" style="font-family:'Space Grotesk',system-ui,-apple-system,sans-serif; width:290px; color:#ffffff; background:#11161d; border:1px solid #dc2626; padding:10px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; gap:6px; padding-bottom:6px; border-bottom:1px solid #1e2633;">
+            <span class="cr-intel-tag" style="display:inline-block; background:{meta['badge_bg']}; color:#ffffff; font-size:10px; font-weight:800; padding:2px 7px; text-transform:uppercase; letter-spacing:0.06em;">
                 {html.escape(meta['label'])}
             </span>
-            <span style="font-size:10px; color:#e3b341; font-weight:700; letter-spacing:0.03em;">
+            <span style="font-size:10px; color:#9ca3af; font-weight:700;">
                 {html.escape(incident['reported_at'])} &bull; {html.escape(incident.get('province', 'N/A'))}
             </span>
         </div>
@@ -144,129 +155,21 @@ def build_popup_html(incident: dict) -> str:
             {html.escape(incident['title'])}
         </h4>
         {img_block}
-        <div class="cr-intel-details" style="font-size:11px; background:#161b22; border:1px solid #262c36; padding:6px 8px; border-radius:0; margin:6px 0; color:#e6edf3;">
+        <div class="cr-intel-details" style="font-size:11px; background:#090b0e; border:1px solid #1e2633; padding:6px 8px; margin:6px 0; color:#ffffff;">
             {detail_rows}
         </div>
-        <p style="font-size:11px; line-height:1.4; color:#c9d1d9; font-weight:600; margin:6px 0;">
+        <p style="font-size:11px; line-height:1.4; color:#9ca3af; font-weight:600; margin:6px 0;">
             {html.escape(incident['summary'])}
         </p>
-        <div style="padding-top:6px; border-top:1px solid #262c36; display:flex; justify-content:space-between; align-items:center;">
+        <div style="padding-top:6px; border-top:1px solid #1e2633; display:flex; justify-content:space-between; align-items:center;">
             <a href="{html.escape(incident['source_url'])}" target="_blank" rel="noopener noreferrer"
-               style="display:inline-block; font-size:11px; color:#ef4444; text-decoration:none; font-weight:800; letter-spacing:0.04em;">
-                OPEN INTEL &rarr;
+               style="display:inline-block; font-size:11px; color:#dc2626; text-decoration:none; font-weight:800; letter-spacing:0.04em;">
+                OPEN SOURCE INTEL &rarr;
             </a>
         </div>
     </div>
     """
 
-def build_custom_marker_icon(category: str) -> folium.DivIcon:
-    meta = CATEGORY_META[category]
-    border_col = meta["color"]
-    svg_markup = meta["svg"]
-    return folium.DivIcon(
-        html=f"""
-        <div style="
-            width: 34px;
-            height: 30px;
-            margin-left: -17px;
-            margin-top: -15px;
-            background: rgba(24, 24, 27, 0.95);
-            border: 2px solid {border_col};
-            border-radius: 7px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.65);
-        ">
-            {svg_markup}
-        </div>
-        """,
-        icon_size=(34, 30),
-        icon_anchor=(17, 15),
-    )
-
-
-def generate_map() -> Path:
-    init_db()
-    incidents = fetch_all_incidents()
-
-    sa_map = folium.Map(
-        location=[-28.8, 24.8],
-        zoom_start=6,
-        tiles=None,
-        control_scale=True,
-    )
-
-    folium.TileLayer(
-        tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}",
-        attr="Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ",
-        name="Grey Tactical Base",
-        control=False,
-    ).add_to(sa_map)
-
-    folium.TileLayer(
-        tiles="https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}",
-        attr="Labels &copy; Esri",
-        name="Light-Grey Line & Label Overlay",
-        overlay=True,
-        control=False,
-    ).add_to(sa_map)
-
-    provinces_geojson = ensure_sa_provinces_geojson()
-    if provinces_geojson:
-        folium.GeoJson(
-            provinces_geojson,
-            name="SA Provincial Boundaries",
-            control=False,
-            style_function=lambda _: {
-                "fillColor": "#52525b",
-                "fillOpacity": 0.16,
-                "color": "#e4e4e7",
-                "weight": 1.6,
-                "opacity": 0.92,
-            },
-            highlight_function=lambda _: {
-                "fillColor": "#71717a",
-                "fillOpacity": 0.28,
-                "color": "#ffffff",
-                "weight": 2.3,
-            },
-            tooltip=folium.GeoJsonTooltip(
-                fields=["name"],
-                aliases=["PROVINCE:"],
-                sticky=False,
-                style=(
-                    "background-color: #18181b; color: #ffffff; "
-                    "border: 1px solid #d4d4d8; font-family: 'Space Grotesk', sans-serif; "
-                    "font-size: 11px; font-weight: 800; padding: 4px 8px;"
-                ),
-            ),
-        ).add_to(sa_map)
-
-    layers = {}
-    counts = {key: 0 for key in CATEGORY_META}
-
-    for key, meta in CATEGORY_META.items():
-        fg = folium.FeatureGroup(name=meta["label"], show=True)
-        fg.add_to(sa_map)
-        layers[key] = fg
-
-    for inc in incidents:
-        cat = inc["category"]
-        meta = CATEGORY_META[cat]
-        counts[cat] += 1
-
-        popup = folium.Popup(build_popup_html(inc), max_width=310)
-        tooltip = f"[{meta['label']}] {inc['location_name']} ({inc['reported_at']})"
-
-        folium.Marker(
-            location=[inc["latitude"], inc["longitude"]],
-            popup=popup,
-            tooltip=tooltip,
-            icon=build_custom_marker_icon(cat),
-        ).add_to(layers[cat])
-
-    folium.LayerControl(collapsed=False).add_to(sa_map)
 
     updated_str = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
     ui_html = f"""
@@ -274,81 +177,106 @@ def generate_map() -> Path:
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@600;700;800&display=swap" rel="stylesheet">
     <style>
+        :root {{
+            --bg-obsidian: #090b0e;
+            --surface-card: #11161d;
+            --crimson-red: #dc2626;
+            --text-white: #ffffff;
+            --text-grey: #9ca3af;
+            --border-subtle: #1e2633;
+        }}
+        *, *::before, *::after {{
+            border-radius: 0 !important;
+        }}
         .leaflet-tile-pane {{
-            filter: grayscale(100%) brightness(1.08) contrast(1.12);
+            filter: grayscale(100%) brightness(1.05) contrast(1.14);
         }}
         .leaflet-container {{
-            background: #27272a !important;
+            background: var(--bg-obsidian) !important;
             font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
             font-weight: 700;
         }}
-        .leaflet-popup-content-wrapper,
-        .leaflet-popup-tip,
-        .leaflet-control-zoom a,
-        .cr-hud,
-        .cr-bottom-bar,
-        .cr-intel-card {{
-            border-radius: 0 !important;
+        .leaflet-bar,
+        .leaflet-bar a,
+        .leaflet-control-zoom-in,
+        .leaflet-control-zoom-out,
+        .leaflet-control-layers {{
+            background-color: var(--surface-card) !important;
+            color: var(--text-white) !important;
+            border: 1px solid var(--border-subtle) !important;
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65) !important;
         }}
-        .leaflet-popup-content-wrapper {{
-            background: #0d1117 !important;
-            color: #e6edf3 !important;
-            border: 1px solid #262c36 !important;
-            padding: 0 !important;
-            box-shadow: 0 12px 28px rgba(0, 0, 0, 0.75) !important;
+        .leaflet-bar a:hover {{
+            background-color: var(--crimson-red) !important;
+            color: var(--text-white) !important;
+        }}
+        .leaflet-popup-content-wrapper,
+        .leaflet-popup-tip {{
+            background: var(--surface-card) !important;
+            color: var(--text-white) !important;
+            border: 1px solid var(--crimson-red) !important;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.8) !important;
         }}
         .leaflet-popup-content {{
-            margin: 0 !important;
-        }}
-        .leaflet-popup-tip {{
-            background: #0d1117 !important;
-        }}
-        .leaflet-control-layers {{
-            background: rgba(13, 17, 23, 0.96) !important;
-            color: #ffffff !important;
-            border: 1px solid #262c36 !important;
-            border-radius: 0 !important;
-            font-weight: 700 !important;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45) !important;
+            margin: 8px 10px !important;
         }}
         .cr-hud {{
             position: fixed;
             top: 14px;
             left: 54px;
             z-index: 9999;
-            background: rgba(13, 17, 23, 0.96);
-            color: #ffffff;
-            padding: 14px 18px;
-            border-radius: 0 !important;
-            border: 1px solid #262c36;
+            background: rgba(17, 22, 29, 0.96);
+            color: var(--text-white);
+            padding: 14px 16px;
+            border: 1px solid var(--crimson-red);
             font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
-            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-            max-width: 380px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.7);
+            max-width: 390px;
         }}
         .cr-title {{
             font-size: 28px;
             font-weight: 800;
             letter-spacing: -0.02em;
             line-height: 1.02;
-            color: #ef4444;
+            color: var(--crimson-red);
             text-transform: uppercase;
         }}
         .cr-subtitle {{
             font-size: 12px;
-            color: #ffffff;
+            color: var(--text-white);
             font-weight: 700;
             margin-top: 6px;
             line-height: 1.3;
         }}
         .cr-stats {{
             display: flex;
+            flex-wrap: wrap;
             gap: 12px;
             margin-top: 10px;
             padding-top: 9px;
-            border-top: 1px solid #71717a;
+            border-top: 1px solid var(--border-subtle);
             font-size: 12px;
             font-weight: 700;
-            color: #ffffff;
+            color: var(--text-white);
+        }}
+        .cr-filter-btn {{
+            margin-top: 10px;
+            width: 100%;
+            background: var(--bg-obsidian);
+            color: var(--text-white);
+            border: 1px solid var(--crimson-red);
+            padding: 7px 10px;
+            font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
+            font-size: 11px;
+            font-weight: 800;
+            letter-spacing: 0.05em;
+            text-transform: uppercase;
+            cursor: pointer;
+        }}
+        .cr-filter-btn.active,
+        .cr-filter-btn:hover {{
+            background: var(--crimson-red);
+            color: var(--text-white);
         }}
         .cr-bottom-bar {{
             position: fixed;
@@ -359,132 +287,96 @@ def generate_map() -> Path:
             display: inline-flex;
             align-items: center;
             gap: 16px;
-            background: rgba(13, 17, 23, 0.96);
-            color: #ffffff;
+            background: rgba(17, 22, 29, 0.96);
+            color: var(--text-white);
             padding: 8px 16px;
-            border-radius: 0 !important;
-            border: 1px solid #262c36;
+            border: 1px solid var(--border-subtle);
             font-family: 'Space Grotesk', system-ui, -apple-system, sans-serif;
             font-size: 12px;
             font-weight: 800;
-            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+            box-shadow: 0 8px 20px rgba(0, 0, 0, 0.7);
         }}
         .cr-link {{
             display: inline-flex;
             align-items: center;
             gap: 6px;
-            color: #ffffff;
+            color: var(--text-white);
             font-weight: 800;
             text-decoration: none;
-            transition: color 0.15s ease;
         }}
         .cr-link:hover {{
-            color: #ef4444;
+            color: var(--crimson-red);
         }}
         .cr-divider {{
-            color: #d4d4d8;
+            color: var(--text-grey);
             font-weight: 800;
         }}
-    
-@media (max-width: 767px) {{
-  .leaflet-top.leaflet-left {{ top: 6px; left: 6px; }}
-  .leaflet-top.leaflet-right {{ top: auto; bottom: 54px; right: 6px; }}
-  .leaflet-bottom.leaflet-left {{ bottom: 48px; left: 6px; }}
-  .leaflet-control-layers {{
-    max-width: 195px !important;
-    font-size: 11px !important;
-    padding: 4px 6px !important;
-  }}
-  .leaflet-control-layers-expanded label {{
-    padding: 3px 0 !important;
-  }}
-  .cr-hud {{
-    top: 6px !important;
-    left: 46px !important;
-    right: 6px !important;
-    max-width: none !important;
-    padding: 8px 10px !important;
-  }}
-  .cr-title {{ font-size: 20px !important; }}
-  .cr-subtitle {{ font-size: 11px !important; margin-top: 2px !important; }}
-  .cr-stats {{
-    flex-wrap: wrap !important;
-    gap: 8px !important;
-    margin-top: 6px !important;
-    padding-top: 6px !important;
-    font-size: 11px !important;
-  }}
-  .cr-bottom-bar {{
-    bottom: 8px !important;
-    gap: 10px !important;
-    padding: 5px 10px !important;
-    font-size: 12px !important;
-    white-space: nowrap !important;
-  }}
-}}
-@media (min-width: 768px) and (max-width: 1024px) {{
-  .cr-hud {{ max-width: 340px !important; padding: 10px 14px !important; }}
-  .cr-title {{ font-size: 24px !important; }}
-  .cr-subtitle {{ font-size: 12px !important; }}
-  .cr-stats {{ font-size: 12px !important; gap: 10px !important; }}
-}}
-</style>
+        @media (max-width: 767px) {{
+            .leaflet-top.leaflet-left {{ top: 6px; left: 6px; }}
+            .leaflet-top.leaflet-right {{ top: auto; bottom: 54px; right: 6px; }}
+            .leaflet-bottom.leaflet-left {{ bottom: 48px; left: 6px; }}
+            .leaflet-control-layers {{
+                max-width: 195px !important;
+                font-size: 11px !important;
+                padding: 4px 6px !important;
+            }}
+            .cr-hud {{
+                top: 6px !important;
+                left: 46px !important;
+                right: 6px !important;
+                max-width: none !important;
+                padding: 8px 10px !important;
+            }}
+            .cr-title {{ font-size: 20px !important; }}
+            .cr-subtitle {{ font-size: 11px !important; margin-top: 2px !important; }}
+            .cr-stats {{ gap: 8px !important; margin-top: 6px !important; padding-top: 6px !important; font-size: 11px !important; }}
+            .cr-bottom-bar {{ bottom: 8px !important; gap: 10px !important; padding: 5px 10px !important; font-size: 11px !important; white-space: nowrap !important; }}
+        }}
+    </style>
     <div class="cr-hud">
         <div class="cr-title">CRIME RADR</div>
         <div class="cr-subtitle">
-            South Africa &bull; Major Incidents Since 6 July 2025 (Madlanga Commission)
+            South Africa &bull; Tactical Incident Tracker (Since 6 July 2025)
         </div>
         <div class="cr-stats">
-            <span><strong style="color:#ef4444; font-weight:800;">{counts['drug_bust']}</strong> <span style="color:#ffffff;">Drug Busts</span></span>
-            <span><strong style="color:#ef4444; font-weight:800;">{counts['hijacking']}</strong> <span style="color:#ffffff;">Hijackings</span></span>
-            <span><strong style="color:#ef4444; font-weight:800;">{counts['cit_robbery']}</strong> <span style="color:#ffffff;">CIT Heists</span></span>
+            <span><strong style="color:#dc2626; font-weight:800;">{counts['drug_bust']}</strong> Drug Busts</span>
+            <span><strong style="color:#dc2626; font-weight:800;">{counts['hijacking']}</strong> Hijackings</span>
+            <span><strong style="color:#dc2626; font-weight:800;">{counts['cit_robbery']}</strong> CIT Heists</span>
         </div>
-        <div style="font-size: 10px; color: #e4e4e7; font-weight: 700; margin-top: 8px;">
+        <button type="button" id="cr-visual-toggle" class="cr-filter-btn" onclick="crToggleVisualIntel()">
+            SHOW VISUAL INTEL ONLY
+        </button>
+        <div style="font-size: 10px; color: #9ca3af; font-weight: 700; margin-top: 8px;">
             Auto-refreshed every 6h &bull; Last build: {updated_str}
         </div>
     </div>
+    <script>
+        (function() {{
+            var visualOnly = false;
+            window.crToggleVisualIntel = function() {{
+                visualOnly = !visualOnly;
+                var btn = document.getElementById("cr-visual-toggle");
+                if (btn) {{
+                    btn.classList.toggle("active", visualOnly);
+                    btn.textContent = visualOnly ? "VISUAL INTEL ONLY: ON (SHOW ALL)" : "SHOW VISUAL INTEL ONLY";
+                }}
+                document.querySelectorAll(".leaflet-marker-icon").forEach(function(icon) {{
+                    var popupHtml = (icon._popup && icon._popup.getContent) ? icon._popup.getContent() : "";
+                    var hasPhoto = popupHtml.indexOf("cr-intel-media") !== -1;
+                    if (!hasPhoto) {{
+                        icon.style.display = visualOnly ? "none" : "";
+                    }}
+                }});
+            }};
+        }})();
+    </script>
     <div class="cr-bottom-bar">
         <a class="cr-link" href="https://x.com/PotwanaNeo" target="_blank" rel="noopener noreferrer" title="X / Twitter">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="#ef4444" aria-hidden="true">
-                <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z"/>
-            </svg>
             <span>@PotwanaNeo</span>
         </a>
         <span class="cr-divider">&bull;</span>
         <a class="cr-link" href="https://github.com/wanapo" target="_blank" rel="noopener noreferrer" title="GitHub">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="#ef4444" aria-hidden="true">
-                <path fill-rule="evenodd" clip-rule="evenodd" d="M12 2C6.477 2 2 6.484 2 12.017c0 4.425 2.865 8.18 6.839 9.504.5.092.682-.217.682-.483 0-.237-.008-.868-.013-1.703-2.782.605-3.369-1.343-3.369-1.343-.454-1.158-1.11-1.466-1.11-1.466-.908-.62.069-.608.069-.608 1.003.07 1.53 1.032 1.53 1.032.892 1.53 2.341 1.088 2.91.832.092-.647.35-1.088.636-1.338-2.22-.253-4.555-1.113-4.555-4.951 0-1.093.39-1.988 1.029-2.688-.103-.253-.446-1.272.098-2.65 0 0 .84-.27 2.75 1.026A9.564 9.564 0 0112 6.844c.85.004 1.705.115 2.504.337 1.909-1.296 2.747-1.027 2.747-1.027.546 1.379.202 2.398.1 2.651.64.7 1.028 1.595 1.028 2.688 0 3.848-2.339 4.695-4.566 4.943.359.309.678.92.678 1.855 0 1.338-.012 2.419-.012 2.747 0 .268.18.58.688.482A10.019 10.019 0 0022 12.017C22 6.484 17.522 2 12 2z"/>
-            </svg>
             <span>@wanapo</span>
         </a>
     </div>
     """
-    sa_map.get_root().header.add_child(folium.Element('''    <title>Crime Radr — South Africa OSINT Crime Map</title>
-    <meta name="description" content="Interactive South Africa OSINT map tracking major drug busts, hijackings, and cash-in-transit heists since 6 July 2025." />
-    <meta name="robots" content="index, follow" />
-    <link rel="canonical" href="https://wanapo.github.io/crime-radr/" />
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="Crime Radr" />
-    <meta property="og:title" content="Crime Radr — South Africa OSINT Crime Map" />
-    <meta property="og:description" content="Interactive South Africa OSINT map tracking major drug busts, hijackings, and CIT heists since 6 July 2025." />
-    <meta property="og:url" content="https://wanapo.github.io/crime-radr/" />
-    <meta property="og:image" content="https://wanapo.github.io/crime-radr/og-card.png" />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:site" content="@PotwanaNeo" />
-    <meta name="twitter:creator" content="@PotwanaNeo" />
-    <meta name="twitter:title" content="Crime Radr — South Africa OSINT Crime Map" />
-    <meta name="twitter:description" content="Live South Africa OSINT incident tracker: Drug Busts, Hijackings & CIT Heists." />
-    <meta name="twitter:image" content="https://wanapo.github.io/crime-radr/og-card.png" />
-'''))
-    sa_map.get_root().html.add_child(folium.Element(ui_html))
-
-    OUTPUT_HTML.parent.mkdir(parents=True, exist_ok=True)
-    sa_map.save(str(OUTPUT_HTML))
-    return OUTPUT_HTML
-
-
-if __name__ == "__main__":
-    out = generate_map()
-    print(f"[OK] Static Crime Radr map generated at {out}")
