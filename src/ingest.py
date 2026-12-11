@@ -138,12 +138,21 @@ def run_ingestion() -> int:
     raw_posts.extend(fetch_from_local_feed())
 
     saved = 0
-    img_budget = [35]
+    enrich_budget = [50]
     for post in raw_posts:
+        src_url = (post.get("source_url") or "").strip()
+        if src_url and enrich_budget[0] > 0 and (not post.get("image_url") or len(post.get("text", "")) < 220):
+            enrich_budget[0] -= 1
+            body, imgs = _fetch_article_body_and_images(src_url)
+            if body:
+                post["text"] = f"{post.get('text', '')}. {body}".strip()
+            if imgs and not post.get("image_url"):
+                post["image_url"] = imgs[0]
+                post["gallery"] = imgs[:3]
+
         parsed = parse_post(post)
         if not parsed:
             continue
-        _attach_missing_images(parsed, img_budget)
         if upsert_incident(parsed):
             saved += 1
     return saved

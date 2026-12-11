@@ -226,9 +226,17 @@ def _extract_images_from_soup(soup: BeautifulSoup, base_url: str) -> list[str]:
         if _is_valid_photo_url(cand):
             found.append(cand)
 
-    for img in soup.find_all("img", src=True):
-        src = img["src"].strip()
-        cand = urljoin(base_url, src)
+    for img in soup.find_all("img"):
+        raw_src = (
+            img.get("data-src")
+            or img.get("data-lazy-src")
+            or img.get("data-original")
+            or img.get("src")
+            or ""
+        ).strip()
+        if not raw_src:
+            continue
+        cand = urljoin(base_url, raw_src)
         if not _is_valid_photo_url(cand):
             continue
         if cand not in found:
@@ -239,15 +247,32 @@ def _extract_images_from_soup(soup: BeautifulSoup, base_url: str) -> list[str]:
     return found
 
 
-def _fetch_article_body_and_images(article_url: str) -> tuple[str, list[str]]:
-    """Fetch concise article text and up to 3 image URLs."""
+def _resolve_publisher_url(article_url: str) -> str:
+    """Follow Google News / redirect wrappers to the real publisher article URL."""
+    if not article_url:
+        return ""
     try:
-        resp = requests.get(article_url, headers=HEADERS, timeout=15, verify=False)
+        resp = requests.get(article_url, headers=HEADERS, timeout=12, allow_redirects=True, verify=False)
+        final_url = (resp.url or article_url).strip()
+        if "news.google.com" in final_url:
+            m = re.search(r'data-n-au="([^"]+)"', resp.text) or re.search(r'<a[^>]+href="(https?://(?!news\.google)[^"]+)"', resp.text)
+            if m:
+                return m.group(1).strip()
+        return final_url
+    except Exception:
+        return article_url
+
+
+def _fetch_article_body_and_images(article_url: str) -> tuple[str, list[str]]:
+    """Resolve publisher URL, then fetch article paragraphs and up to 3 photo URLs."""
+    target_url = _resolve_publisher_url(article_url)
+    try:
+        resp = requests.get(target_url, headers=HEADERS, timeout=15, verify=False)
         resp.raise_for_status()
         soup = BeautifulSoup(resp.text, "html.parser")
-        images = _extract_images_from_soup(soup, article_url)
+        images = _extract_images_from_soup(soup, resp.url or target_url)
         paragraphs = [p.get_text(" ", strip=True) for p in soup.find_all("p") if len(p.get_text(strip=True)) > 35]
-        body = " ".join(paragraphs[:4])
+        body = " ".join(paragraphs[:6])
         return body, images
     except Exception:
         return "", []

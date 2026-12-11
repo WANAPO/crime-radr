@@ -56,19 +56,44 @@ def init_geocode_cache() -> None:
 
 
 def extract_location_from_text(text: str) -> Optional[str]:
-    """Find a known SA town/city/suburb or 'in/near/along <Place>' phrase."""
+    """Extract exact SA street/road/highway/precinct + city first, else known SA city/suburb."""
     lower = text.lower()
+    city_hint = None
     for place in sorted(SA_KNOWN_PLACES.keys(), key=len, reverse=True):
         if re.search(rf"\b{re.escape(place)}\b", lower):
-            return place.title()
+            city_hint = place.title()
+            break
 
-    match = re.search(
-        r"\b(?:in|at|near|along)\s+([A-Z][a-zA-Z0-9\s\-]{2,30}?)(?:,|\.|;|\s+on|\s+where|\s+after|\s+during|$)",
+    street_match = re.search(
+        r"\b((?:[0-9]{1,3}(?:st|nd|rd|th)\s+|[A-Z][a-zA-Z0-9'\-]+(?:\s+[A-Z][a-zA-Z0-9'\-]+){0,3}\s+)(?:Road|Rd|Street|St|Avenue|Ave|Drive|Dr|Boulevard|Blvd|Crescent|Cres|Lane|Ln|Way|Highway|Freeway|Precinct))\b",
         text,
     )
-    if match:
-        return match.group(1).strip()
-    return None
+    if street_match:
+        street = street_match.group(1).strip()
+        if city_hint and city_hint.lower() not in street.lower():
+            return f"{street}, {city_hint}"
+        return street
+
+    hwy_match = re.search(
+        r"\b((?:N|M|R)[1-9][0-9]{0,2})\s+(?:near|at|between|off-ramp|interchange|south|north|east|west)\s+([A-Z][a-zA-Z0-9\s\-]{2,28}?)(?:,|\.|;|\s+in|\s+where|\s+after|$)",
+        text,
+    )
+    if hwy_match:
+        seg = f"{hwy_match.group(1)} {hwy_match.group(2).strip()}"
+        return f"{seg}, {city_hint}" if city_hint else seg
+
+    loc_phrase = re.search(
+        r"\b(?:in|at|near|along)\s+([A-Z][a-zA-Z0-9'\-]+(?:\s+[A-Z][a-zA-Z0-9'\-]+){0,3})(?:,|\.|;|\s+on|\s+where|\s+after|\s+during|$)",
+        text,
+    )
+    if loc_phrase:
+        cand = loc_phrase.group(1).strip()
+        if cand.lower() not in {"south africa", "gauteng", "kwazulu-natal", "western cape", "eastern cape"}:
+            if city_hint and city_hint.lower() not in cand.lower():
+                return f"{cand}, {city_hint}"
+            return cand
+
+    return city_hint
 
 
 def geocode_sa(place_name: str) -> Optional[tuple[float, float, str]]:
