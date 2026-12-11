@@ -107,15 +107,50 @@ def build_map(
     counts = {"drug_bust": 0, "hijacking": 0, "cit": 0}
     coord_seen: dict[tuple[float, float], int] = {}
 
-    for item in incidents:
-        raw_cat = str(item.get("category") or "").lower().strip()
-        blob = f"{raw_cat} {item.get('title') or ''} {item.get('description') or ''}".lower()
+    import math
+
+    def _is_valid_date_since_july_2025(row: dict) -> bool:
+        raw_d = str(row.get("date") or row.get("published_at") or "").strip()[:10]
+        if len(raw_d) < 10:
+            return False
+        return raw_d >= "2025-07-06"
+
+    def _classify_strict(row: dict) -> str | None:
+        raw_cat = str(row.get("category") or "").lower().strip()
+        title_l = str(row.get("title") or "").lower()
+        desc_l = str(row.get("summary") or row.get("description") or "").lower()
+        blob = f"{raw_cat} {title_l} {desc_l}"
+
+        # Exclude property/building hijackings unless a vehicle/BOLO is clearly involved
+        vehicle_tokens = (
+            "carjack", "hijack", "stolen vehicle", "stolen car", "vehicle theft",
+            "motor vehicle", "bakkie", "suv", "sedan", "polo", "hilux", "fortuner",
+            "golf", "ranger", "bolo", "be on the lookout", "vehicle"
+        )
+        building_only = ("hijacked building", "hijacked property", "building hijack", "hijacked flat", "hijacked house")
+        has_vehicle = any(t in blob for t in vehicle_tokens)
+        is_building_hijack = any(b in blob for b in building_only) and not has_vehicle
+
+        if is_building_hijack:
+            return None
+
         if "cit" in raw_cat or "cash-in-transit" in blob or "cash in transit" in blob or "money truck" in blob:
-            cat = "cit"
-        elif any(k in raw_cat for k in ("hijack", "car", "vehicle", "robbery")):
-            cat = "hijacking"
-        else:
-            cat = "drug_bust"
+            return "cit"
+
+        if "hijack" in raw_cat or "car_theft" in raw_cat or "vehicle" in raw_cat or "bolo" in blob or "carjack" in blob or "stolen vehicle" in blob or "stolen car" in blob:
+            return "hijacking"
+
+        if "drug" in raw_cat or any(d in blob for d in ("cocaine", "dagga", "meth", "crystal meth", "tik", "mandrax", "heroin", "ecstasy", "drug lab", "hydroponic", "narcotic", "drug bust")):
+            return "drug_bust"
+
+        return None
+
+    for item in incidents:
+        if not _is_valid_date_since_july_2025(item):
+            continue
+        cat = _classify_strict(item)
+        if cat is None:
+            continue
 
         lat, lon = item.get("latitude"), item.get("longitude")
         if lat is None or lon is None:
@@ -126,7 +161,13 @@ def build_map(
         key = (round(float(lat), 3), round(float(lon), 3))
         idx = coord_seen.get(key, 0)
         coord_seen[key] = idx + 1
-        plot_lat, plot_lon = float(lat) + idx * 0.012, float(lon) + idx * 0.012
+        if idx == 0:
+            plot_lat, plot_lon = float(lat), float(lon)
+        else:
+            angle = idx * 2.39996
+            radius = 0.0025 * math.sqrt(idx)
+            plot_lat = float(lat) + radius * math.cos(angle)
+            plot_lon = float(lon) + radius * math.sin(angle)
 
         title = escape(str(item.get("title") or item.get("location") or "Incident"))
         location = escape(str(item.get("location") or "South Africa"))

@@ -19,7 +19,7 @@ HEADERS = {
     )
 }
 
-CRIME_TOPICS = '("drug bust" OR "drugs seized" OR "street value" OR "hijacking" OR "hijacked" OR "BOLO" OR "cash-in-transit" OR "CIT heist" OR "CIT robbery" OR "cash van")'
+CRIME_TOPICS = '("drug bust" OR "drugs seized" OR "drug lab" OR "hijacking" OR "carjacking" OR "stolen vehicle" OR "BOLO" OR "cash-in-transit" OR "CIT heist" OR "CIT robbery" OR "cash van") -building -property'
 
 SOURCE_FEEDS: list[tuple[str, str]] = [
     ("x_social", f'site:x.com {CRIME_TOPICS} (SAPS OR Gauteng OR KZN OR Durban OR Johannesburg OR "Cape Town" OR Pretoria OR Abramjee OR ReactionUnitSA)'),
