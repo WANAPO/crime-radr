@@ -109,11 +109,50 @@ def build_map(
 
     import math
 
+    from datetime import datetime
+
+    _MONTHS = {
+        "jan": "01", "feb": "02", "mar": "03", "apr": "04",
+        "may": "05", "jun": "06", "jul": "07", "aug": "08",
+        "sep": "09", "oct": "10", "nov": "11", "dec": "12",
+    }
+
+    def _normalize_iso_date(val: str) -> str:
+        from datetime import datetime
+        _months = {
+            "jan": "01", "feb": "02", "mar": "03", "apr": "04",
+            "may": "05", "jun": "06", "jul": "07", "aug": "08",
+            "sep": "09", "oct": "10", "nov": "11", "dec": "12",
+        }
+        s = (val or "").strip()
+        if not s:
+            return ""
+        if len(s) >= 10 and s[:4].isdigit() and s[4] == "-" and s[5:7].isdigit() and s[7] == "-" and s[8:10].isdigit():
+            return s[:10]
+        for fmt in ("%a, %d %b %Y", "%d %b %Y", "%a, %d %b %Y %H:%M:%S %Z", "%a, %d %b %Y %H:%M:%S %z"):
+            try:
+                return datetime.strptime(s[:29], fmt).strftime("%Y-%m-%d")
+            except Exception:
+                pass
+        cleaned = s.replace(",", " ").replace(":", " ").split()
+        for idx, tok in enumerate(cleaned):
+            if tok.isdigit() and 1 <= int(tok) <= 31 and idx + 1 < len(cleaned):
+                mon = _months.get(cleaned[idx + 1].lower().strip(".")[:3])
+                if mon:
+                    yr = cleaned[idx + 2] if idx + 2 < len(cleaned) and len(cleaned[idx + 2]) == 4 and cleaned[idx + 2].isdigit() else "2026"
+                    return f"{yr}-{mon}-{int(tok):02d}"
+        return ""
+
     def _is_valid_date_since_july_2025(row: dict) -> bool:
-        raw_d = str(row.get("date") or row.get("published_at") or "").strip()[:10]
-        if len(raw_d) < 10:
-            return False
-        return raw_d >= "2025-07-06"
+        raw = (
+            row.get("reported_at")
+            or row.get("date")
+            or row.get("published_at")
+            or row.get("created_at")
+            or ""
+        )
+        iso = _normalize_iso_date(str(raw))
+        return bool(iso and iso >= "2025-07-06")
 
     def _classify_strict(row: dict) -> str | None:
         raw_cat = str(row.get("category") or "").lower().strip()
