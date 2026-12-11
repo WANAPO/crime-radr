@@ -70,13 +70,17 @@ def build_map(
         zoom_start=6,
         tiles=None,
         control_scale=False,
-        zoom_control=False,
-        dragging=False,
-        scrollWheelZoom=False,
-        doubleClickZoom=False,
-        touchZoom=False,
-        boxZoom=False,
-        keyboard=False,
+        zoom_control=True,
+        dragging=True,
+        scrollWheelZoom=True,
+        doubleClickZoom=True,
+        touchZoom=True,
+        boxZoom=True,
+        keyboard=True,
+        zoomSnap=0.25,
+        zoomDelta=0.5,
+        min_zoom=5,
+        max_zoom=16,
     )
     fmap.fit_bounds(SA_BOUNDS)
 
@@ -104,11 +108,12 @@ def build_map(
     coord_seen: dict[tuple[float, float], int] = {}
 
     for item in incidents:
-        raw_cat = (item.get("category") or "drug_bust").lower()
-        if raw_cat in ("robbery", "car_theft", "hijacking"):
-            cat = "hijacking"
-        elif raw_cat in ("cit", "cit_heist"):
+        raw_cat = str(item.get("category") or "").lower().strip()
+        blob = f"{raw_cat} {item.get('title') or ''} {item.get('description') or ''}".lower()
+        if "cit" in raw_cat or "cash-in-transit" in blob or "cash in transit" in blob or "money truck" in blob:
             cat = "cit"
+        elif any(k in raw_cat for k in ("hijack", "car", "vehicle", "robbery")):
+            cat = "hijacking"
         else:
             cat = "drug_bust"
 
@@ -235,8 +240,8 @@ def build_map(
         m.invalidateSize();
         var mobile = window.innerWidth <= 768;
         m.fitBounds([[-35.1, 16.2], [-22.0, 33.1]], {{
-          paddingTopLeft: mobile ? [10, 145] : [30, 30],
-          paddingBottomRight: mobile ? [10, 42] : [30, 30],
+          paddingTopLeft: mobile ? [12, 130] : [260, 20],
+          paddingBottomRight: mobile ? [12, 36] : [20, 20],
           animate: false
         }});
       }}
