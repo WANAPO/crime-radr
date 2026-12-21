@@ -159,35 +159,23 @@ def build_map(
         title_l = str(row.get("title") or "").lower()
         desc_l = str(row.get("summary") or row.get("description") or "").lower()
         blob = f"{raw_cat} {title_l} {desc_l}"
-            vehicle_words = (
-            "carjack",
-            "carjacking",
-            "stolen vehicle",
-            "stolen car",
-            "vehicle theft",
-            "motor vehicle",
-            "bakkie",
-            "suv",
-            "sedan",
-            "polo",
-            "hilux",
-            "fortuner",
-            "golf",
-            "ranger",
-            "corolla",
-            "sprinter",
-            "truck",
-            "bolo",
-            "be on the lookout",
-        )
-        has_vehicle = any(w in blob for w in vehicle_words)
-        if any(w in blob for w in ("drug", "cocaine", "heroin", "meth", "mandrax", "dagga", "cannabis", "narcotic", "lab")):
-            return "drug_bust"
-        if any(w in blob for w in ("cash-in-transit", "cit ", "armoured", "armored", "money truck", "heist")):
-            return "cit"
-        if has_vehicle or "hijack" in blob or "stolen" in blob or "bolo" in blob:
-            return "hijacking"
-        return None
+        vehicle_words = (
+        "car",
+        "carjack",
+        "vehicle",
+        "motor vehicle",
+        "bakkie",
+        "truck",
+        "bolo",
+    )
+    has_vehicle = any(w in blob for w in vehicle_words)
+    if any(w in blob for w in ("drug", "cocaine", "heroin", "meth", "mandrax", "dagga", "cannabis", "narcotic", "lab")):
+        return "drug_bust"
+    if any(w in blob for w in ("cash-in-transit", "cit ", "armoured", "armored", "money truck", "heist")):
+        return "cit"
+    if has_vehicle or "hijack" in blob or "stolen" in blob or "bolo" in blob:
+        return "hijacking"
+    return None
     for item in incidents:
         if not _is_valid_date_since_july_2025(item):
             continue
