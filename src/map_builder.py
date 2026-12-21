@@ -168,14 +168,14 @@ def build_map(
         "truck",
         "bolo",
     )
-    has_vehicle = any(w in blob for w in vehicle_words)
-    if any(w in blob for w in ("drug", "cocaine", "heroin", "meth", "mandrax", "dagga", "cannabis", "narcotic", "lab")):
-        return "drug_bust"
-    if any(w in blob for w in ("cash-in-transit", "cit ", "armoured", "armored", "money truck", "heist")):
-        return "cit"
-    if has_vehicle or "hijack" in blob or "stolen" in blob or "bolo" in blob:
-        return "hijacking"
-    return None
+        has_vehicle = any(w in blob for w in vehicle_words)
+        if any(w in blob for w in ("drug", "cocaine", "heroin", "meth", "mandrax", "dagga", "cannabis", "narcotic", "lab")):
+            return "drug_bust"
+        if any(w in blob for w in ("cash-in-transit", "cit ", "armoured", "armored", "money truck", "heist")):
+            return "cit"
+        if has_vehicle or "hijack" in blob or "stolen" in blob or "bolo" in blob:
+            return "hijacking"
+        return None
     for item in incidents:
         if not _is_valid_date_since_july_2025(item):
             continue
