@@ -1,0 +1,42 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "geometry": {
+        "type": "Point",
+        "coordinates": [
+          29.9318,
+          -27.758
+        ]
+      },
+      "properties": {
+        "id": 1,
+        "title": "TWO SUSPECTS ARRESTED AS POLICE SEIZE DRUGS, FIREARM AND AMMUNITION IN NEWCASTLE",
+        "source": "WhatsApp Media Statement (Inbox)",
+        "source_type": "whatsapp",
+        "incident_date": "2026-12-19",
+        "province": "KwaZulu-Natal",
+        "location": "Newcastle",
+        "secondary_locations": [
+          {
+            "name": "Newcastle",
+            "latitude": -27.758,
+            "longitude": 29.9318
+          }
+        ],
+        "units": [],
+        "suspects": "SUSPECTS ARRESTED AS POLICE SEIZE DRUGS, FIREARM AND AMMUNITION IN NEWCASTLE",
+        "recovered": [],
+        "summary": "MEDIA STATEMENT ISSUED BY THE OFFICE OF THE PROVINCIAL COMMISSIONER: KWAZULU-NATAL \n\nTWO SUSPECTS ARRESTED AS POLICE SEIZE DRUGS, FIREARM AND AMMUNITION IN NEWCASTLE\n\nDURBAN: 19 December 2026 \u2013\nAn intelligence-driven operation conducted by members of the Provincial Drugs and Firearms Unit in Newcastle has resulted in the arrest of two suspects, aged 40 and 41, and the seizure of drugs, a firearm and ammunition.\n\nIn the first operation, police arrested a 41-year-old suspect after he was found in possession of 17 plastic packets of crystal methamphetamine, with an estimated street value of R2 550.\n\nIn a separate operation, police conducted surveillance on a suspect allegedly linked to a drug syndicate operating in the Newcastle area. Following two days of monitoring, police executed a takedown operation, which resulted in the arrest of a 40-year-old Nigerian national.\n\nDuring the operation, police recovered 350 grams of methcathinone, eight plastic packets of crystal methamphetamine and four large rock-like pieces of cocaine. A 9mm pistol with seven rounds of ammunition was also seized.\n\nFurthermore, police confiscated seven passports and three cellphones. The total estimated value o",
+        "images": [
+          "assets/evidence/wa_newcastle_2026-12-19_newcastle_2026-12-19_1.jpeg",
+          "assets/evidence/wa_newcastle_2026-12-19_newcastle_2026-12-19_2.jpeg",
+          "assets/evidence/wa_newcastle_2026-12-19_newcastle_2026-12-19_3.jpeg",
+          "assets/evidence/wa_newcastle_2026-12-19_newcastle_2026-12-19_4.jpeg"
+        ],
+        "tweeted": 0
+      }
+    }
+  ]
+}

@@ -27,6 +27,7 @@ KZN_COORDS = {
     "tongaat": (-29.5736, 31.1233),
     "umlazi": (-29.9636, 30.8806),
     "pietermaritzburg": (-29.6006, 30.3794),
+    "newcastle": (-27.7580, 29.9318),
     "johannesburg": (-26.2041, 28.0473),
     "pretoria": (-25.7479, 28.2293),
     "cape town": (-33.9249, 18.4241),
@@ -99,7 +100,11 @@ def _detect_coords(text: str):
 
 def _extract_field(pattern: str, text: str) -> str:
     m = re.search(pattern, text, re.IGNORECASE | re.MULTILINE)
-    return m.group(1).strip() if m else ""
+    if not m:
+        return ""
+    if m.lastindex:
+        return (m.group(1) or "").strip()
+    return m.group(0).strip()
 
 
 def _copy_inbox_images(stem: str) -> list[str]:
@@ -161,7 +166,7 @@ def parse_txt_bulletin(txt_path: Path) -> dict:
         "primary_location_name": loc_name,
         "secondary_locations": secondary_locs,
         "units_involved": units,
-        "suspect_details": _extract_field(r"(?:suspects?|aged\s+\d+|\d+-year-old[^.\n]+)", raw) or _extract_field(r"^Suspects?:\s*([^\n]+)", raw),
+        "suspect_details": _extract_field(r"((?:suspects?|aged\s+\d+|\d+-year-old)[^.\n]*)", raw) or _extract_field(r"^Suspects?:\s*([^\n]+)", raw),
         "recovered_items": [],
         "media_contact": media_contact,
         "summary": raw[:1200] if raw else title,
